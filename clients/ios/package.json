@@ -1,0 +1,33 @@
+{
+  "name": "@suite/ios",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "react-native start",
+    "ios": "react-native run-ios",
+    "bundle": "mkdir -p build && react-native bundle --platform ios --entry-file index.js --dev false --bundle-output build/main.jsbundle --assets-dest build",
+    "prestart": "node ../../scripts/ios-registry.mjs",
+    "prebundle": "node ../../scripts/ios-registry.mjs",
+    "preios": "node ../../scripts/ios-registry.mjs"
+  },
+  "dependencies": {
+    "@offline-protocol/mesh-sdk": "file:../../../offline-protocol-sdk/bindings/react-native",
+    "lucide-react-native": "^0.555.0",
+    "react": "19.1.1",
+    "react-native": "0.82.1",
+    "react-native-camera-kit": "^18.0.1",
+    "react-native-fs": "2.20.0",
+    "react-native-permissions": "^5.7.1",
+    "react-native-qrcode-svg": "^6.3.59",
+    "react-native-safe-area-context": "5.6.2",
+    "react-native-svg": "^15.16.2"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@babel/runtime": "^7.26.0",
+    "@react-native-community/cli": "20.0.0",
+    "@react-native-community/cli-platform-ios": "20.0.0",
+    "@react-native/babel-preset": "0.82.1",
+    "@react-native/metro-config": "0.82.1"
+  }
+}

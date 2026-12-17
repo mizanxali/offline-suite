@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Offline Suite</string>
+<key>CFBundleDisplayName</key><string>Offline Suite</string>
+<key>CFBundleExecutable</key><string>OfflineSuite</string>
+<key>CFBundleIdentifier</key><string>com.offlineprotocol.offlinesuite.mac</string>
+<key>CFBundleIconFile</key><string>Suite.icns</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSLocalNetworkUsageDescription</key><string>Find your nearby devices and sync documents over local Wi-Fi.</string>
+<key>NSBonjourServices</key><array><string>_offlineprotocol._tcp</string></array>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Connect to nearby devices when you turn on Bluetooth sync.</string>
+</dict></plist>

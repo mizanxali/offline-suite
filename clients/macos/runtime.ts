@@ -1,0 +1,88 @@
+import { Workspace, type Documents, type EngineEvent } from '@suite/workspace';
+import { fromByteArray, toByteArray } from '@suite/workspace/files';
+
+export type MacStatus = { address: string; nearby: string[]; lan: boolean; bluetooth: boolean };
+declare global {
+  interface Window {
+    webkit?: {
+      messageHandlers: {
+        suite: { postMessage(request: { method: string; args: unknown[] }): Promise<unknown> };
+      };
+    };
+  }
+}
+function call<T>(method: string, ...args: unknown[]): Promise<T> {
+  return window.webkit!.messageHandlers.suite.postMessage({ method, args }) as Promise<T>;
+}
+const documents: Documents = {
+  listDocs: (...a) => call('listDocs', ...a),
+  createDoc: (...a) => call('createDoc', ...a),
+  removeDoc: (...a) => call('removeDoc', ...a),
+  mapSet: (...a) => call('mapSet', ...a),
+  mapGet: (...a) => call('mapGet', ...a),
+  mapDelete: (...a) => call('mapDelete', ...a),
+  listPush: (...a) => call('listPush', ...a),
+  listDelete: (...a) => call('listDelete', ...a),
+  listLength: (...a) => call('listLength', ...a),
+  textInsert: (...a) => call('textInsert', ...a),
+  textDelete: (...a) => call('textDelete', ...a),
+  textValue: (...a) => call('textValue', ...a),
+  counterIncrement: (...a) => call('counterIncrement', ...a),
+  counterValue: (...a) => call('counterValue', ...a),
+  docJson: (...a) => call('docJson', ...a),
+  docSize: (...a) => call('docSize', ...a),
+  flush: (...a) => call('flush', ...a),
+  flushAll: () => call('flushAll'),
+  fetchAttachment: (...a) => call('fetchAttachment', ...a),
+  fetchAttachmentFrom: (...a) => call('fetchAttachmentFrom', ...a),
+  declineAttachment: (...a) => call('declineAttachment', ...a),
+};
+
+export async function openMac() {
+  const initial = await call<MacStatus>('status');
+  const workspace = await Workspace.open({
+    address: initial.address,
+    data: documents,
+    storage: {
+      hash: (b) => call('hash', fromByteArray(b)),
+      provide: (s, p, h, b) => call('provideAttachment', s, p, h, fromByteArray(b)),
+      write: (key, b) => call('write', key, fromByteArray(b)),
+      async read(key) {
+        const value = await call<string | null>('read', key);
+        return value ? toByteArray(value) : null;
+      },
+    },
+    personalSpaceId: () => call('personalSpaceId'),
+    listLinkedDevices: () => call('listLinkedDevices'),
+    createPersonalSpace: () => call('createPersonalSpace'),
+    issue: () => call('issue', 120),
+    join: (code) => call('join', code),
+    unlink: (id) => call('unlink', id),
+    send: (peer, content, ephemeral) => call('send', peer, content, ephemeral),
+    listen(fn) {
+      const handle = (e: Event) => fn((e as CustomEvent<EngineEvent>).detail);
+      window.addEventListener('sdk-event', handle);
+      for (const peer_id of initial.nearby) fn({ type: 'neighbor_discovered', peer_id });
+      return () => window.removeEventListener('sdk-event', handle);
+    },
+    async stop() {
+      /* The native host owns the engine across window closures. */
+    },
+  });
+  if (!initial.lan)
+    workspace.report(
+      'Wi-Fi discovery is unavailable. Check Local Network access in Settings, then retry in Devices.',
+    );
+  return {
+    workspace,
+    mac: {
+      status: () => call<MacStatus>('status'),
+      retry: () => call<MacStatus>('discover'),
+      bluetooth: (enabled: boolean) => call<MacStatus>('bluetooth', enabled),
+      copy: (text: string) => call<void>('copy', text),
+    },
+  };
+}
+export type MacRuntime = Awaited<ReturnType<typeof openMac>>;
+
+export const openClient = openMac;

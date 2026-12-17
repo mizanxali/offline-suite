@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowSyntheticDefaultImports": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@suite/client-runtime": ["./clients/web/runtime.ts"],
+      "@offline-protocol/mesh-sdk": ["../offline-protocol-sdk/bindings/react-native/src/index.ts"],
+      "react-native": ["./node_modules/react-native"]
+    }
+  },
+  "include": [
+    "clients/*/*.ts",
+    "clients/*/*.tsx",
+    "packages/*/*.ts",
+    "apps/*/web/**/*.tsx",
+    "apps/*/ios/**/*.tsx",
+    "apps/*/shared/**/*.ts",
+    "tests/*.ts"
+  ]
+}

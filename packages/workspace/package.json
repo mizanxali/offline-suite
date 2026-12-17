@@ -1,0 +1,9 @@
+{
+  "name": "@suite/workspace",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "dependencies": {
+    "base64-js": "^1.5.1"
+  }
+}

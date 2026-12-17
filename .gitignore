@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+Pods/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.xcode.env.local
+.DS_Store
+*.log
+.env*
