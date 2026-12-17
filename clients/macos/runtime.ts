@@ -16,8 +16,10 @@ function call<T>(method: string, ...args: unknown[]): Promise<T> {
 }
 const documents: Documents = {
   listDocs: (...a) => call('listDocs', ...a),
+  listSpaces: () => call('listSpaces'),
   createDoc: (...a) => call('createDoc', ...a),
   removeDoc: (...a) => call('removeDoc', ...a),
+  deleteDoc: (...a) => call('deleteDoc', ...a),
   mapSet: (...a) => call('mapSet', ...a),
   mapGet: (...a) => call('mapGet', ...a),
   mapDelete: (...a) => call('mapDelete', ...a),

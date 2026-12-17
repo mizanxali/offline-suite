@@ -5,8 +5,10 @@ import type { AppId, Integration } from '@suite/contracts';
 export type Documents = Pick<
   DataStore,
   | 'listDocs'
+  | 'listSpaces'
   | 'createDoc'
   | 'removeDoc'
+  | 'deleteDoc'
   | 'mapGet'
   | 'mapSet'
   | 'mapDelete'
@@ -238,4 +240,95 @@ export async function savePad(data: Documents, space: string, before: string, af
   if (insert) await data.textInsert(space, PAD, 'body', start, insert);
   await data.flush(space, PAD);
   return true;
+}
+
+// Portable helpers over `Documents`. They use only the shared methods, so they
+// behave the same on web, macOS, iPhone, the fixture and real SDK replicas.
+
+/**
+ * Document names in `space` that start with `prefix`, sorted. Reading a
+ * document that does not exist creates an empty local copy on the real SDK,
+ * so list or check `hasDoc` before reading records you did not create.
+ */
+export async function listDocsByPrefix(data: Documents, space: string, prefix: string) {
+  return (await data.listDocs(space)).filter((name) => name.startsWith(prefix)).sort();
+}
+/** Whether this device holds `docId`, without creating it as a read would. */
+export async function hasDoc(data: Documents, space: string, docId: string) {
+  return (await data.listDocs(space)).includes(docId);
+}
+async function collection(data: Documents, space: string, docId: string, name: string) {
+  if (!(await hasDoc(data, space, docId))) return undefined;
+  return ((await data.docJson(space, docId)) as Record<string, unknown>)[name];
+}
+/**
+ * A map collection as plain values (the `docJson` form: ints and floats are
+ * both numbers, bytes are number arrays, attachments keep their reference
+ * fields). `{}` when the document or collection is absent. Use `mapGet` for
+ * one typed value.
+ */
+export async function readMap(data: Documents, space: string, docId: string, name: string) {
+  const value = await collection(data, space, docId, name);
+  if (value === undefined) return {} as Record<string, unknown>;
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new TypeError(`${docId}/${name} is not a map`);
+  return value as Record<string, unknown>;
+}
+/** A list collection's values in order, or `[]` when absent. */
+export async function readList(data: Documents, space: string, docId: string, name: string) {
+  const value = await collection(data, space, docId, name);
+  if (value === undefined) return [] as unknown[];
+  if (!Array.isArray(value)) throw new TypeError(`${docId}/${name} is not a list`);
+  return value as unknown[];
+}
+/**
+ * Turns a text collection from `before` into `after` with one character-offset
+ * delete and insert, leaving concurrent edits elsewhere intact. Returns false
+ * and changes nothing when the stored text is no longer `before`: rebase the
+ * draft on the new text and try again. Does not flush.
+ */
+export async function applyTextEdit(
+  data: Documents,
+  space: string,
+  docId: string,
+  name: string,
+  before: string,
+  after: string,
+) {
+  const current = (await hasDoc(data, space, docId))
+    ? await data.textValue(space, docId, name)
+    : '';
+  if (current !== before) return false;
+  const { start, remove, insert } = textEdit(before, after);
+  if (remove) await data.textDelete(space, docId, name, start, remove);
+  if (insert) await data.textInsert(space, docId, name, start, insert);
+  return true;
+}
+
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+function midpoint(a: string, b: string | null): string {
+  if (b !== null) {
+    let n = 0;
+    while ((a[n] ?? '0') === b[n]) n++;
+    if (n > 0) return b.slice(0, n) + midpoint(a.slice(n), b.slice(n));
+  }
+  const low = a ? DIGITS.indexOf(a[0]) : 0;
+  const high = b !== null ? DIGITS.indexOf(b[0]) : DIGITS.length;
+  if (high - low > 1) return DIGITS[Math.round((low + high) / 2)];
+  if (b !== null && b.length > 1) return b.slice(0, 1);
+  return DIGITS[low] + midpoint(a.slice(1), null);
+}
+/**
+ * A sort key strictly between `before` and `after` (either may be null for
+ * the start or end), for ordering records in a map such as
+ * `order[itemId] = key`. Keys compare with `<`. Two devices inserting at the
+ * same place offline can produce the same key: sort by (key, id) so every
+ * replica shows the same order, and move one item later if it matters.
+ */
+export function orderBetween(before?: string | null, after?: string | null) {
+  for (const key of [before, after])
+    if (key != null && (!/^[0-9A-Za-z]+$/.test(key) || key.endsWith('0')))
+      throw Error('Invalid order key');
+  if (before != null && after != null && before >= after) throw Error('Order keys out of order');
+  return midpoint(before ?? '', after ?? null);
 }

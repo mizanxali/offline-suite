@@ -15,6 +15,7 @@ from offline_protocol_sdk import (
 
 DOCUMENTS = {
     "listDocs": "list_docs", "createDoc": "create_doc", "removeDoc": "remove_doc",
+    "deleteDoc": "delete_doc", "listSpaces": "list_spaces",
     "mapSet": "map_set", "mapGet": "map_get_json", "mapDelete": "map_delete",
     "listPush": "list_push", "listDelete": "list_delete", "listLength": "list_len",
     "textValue": "text_value", "textInsert": "text_insert", "textDelete": "text_delete",

@@ -1,7 +1,9 @@
 import { Workspace, type Adapter, type Documents, type EngineEvent } from './index';
 
-// Deterministic local document fixture for app views. The browser integration
-// tests use two real SDK nodes for conflict resolution and transport behavior.
+// Deterministic single-device document fixture for app views. It has no
+// networking, conflict resolution, secure storage or persistence. For merges,
+// offline edits, reconnection and restarts, use `createReplicas` from
+// `@suite/workspace/replicas`, which runs the real SDK engine in Node.
 export async function createTestWorkspace() {
   const space = 'group:fixture';
   const docs = new Map<string, Record<string, unknown>>();
@@ -19,6 +21,15 @@ export async function createTestWorkspace() {
     return maps.get(k)!;
   }
   const list = (s: string, id: string, c: string) => (doc(s, id)[c] ??= []) as unknown[];
+  // Like the SDK: a flush reports a change only when there were edits to flush.
+  const dirty = new Set<string>();
+  const touch = (s: string, id: string) => dirty.add(key(s, id));
+  // Like the SDK: positions past the end are refused rather than clamped.
+  const range = (pos: number, n: number, length: number) => {
+    if (!Number.isInteger(pos) || !Number.isInteger(n) || pos < 0 || n < 0)
+      throw new TypeError('position and count must be nonnegative integers');
+    if (pos + n > length) throw Error(`position ${pos + n} is out of range for length ${length}`);
+  };
   const unsupported = async (): Promise<never> => {
     throw Error('Use a real SDK node for transport or device tests');
   };
@@ -28,8 +39,18 @@ export async function createTestWorkspace() {
     },
     async removeDoc(s, id) {
       docs.delete(key(s, id));
+      dirty.delete(key(s, id));
       for (const k of maps.keys()) if (k.startsWith(key(s, id) + '/')) maps.delete(k);
       emit({ type: 'data_doc_removed', space_id: s, doc_id: id, by: 'local' });
+    },
+    // Drops the local copy only. With no peers in the fixture, nothing refills it.
+    async deleteDoc(s, id) {
+      docs.delete(key(s, id));
+      dirty.delete(key(s, id));
+      for (const k of maps.keys()) if (k.startsWith(key(s, id) + '/')) maps.delete(k);
+    },
+    async listSpaces() {
+      return [...new Set([space, ...[...docs.keys()].map((k) => k.split('/')[0])])];
     },
     async listDocs(s) {
       return [...docs.keys()]
@@ -38,6 +59,7 @@ export async function createTestWorkspace() {
     },
     async mapSet(s, id, c, k, v) {
       fields(s, id, c).set(k, v);
+      touch(s, id);
       const obj = (doc(s, id)[c] ??= Object.create(null)) as Record<string, unknown>;
       obj[k] = v.kind === 'attachment' ? v : v.kind === 'null' ? null : v.value;
     },
@@ -46,6 +68,7 @@ export async function createTestWorkspace() {
     },
     async mapDelete(s, id, c, k) {
       fields(s, id, c).delete(k);
+      touch(s, id);
       const obj = doc(s, id)[c] as Record<string, unknown> | undefined;
       if (obj) delete obj[k];
     },
@@ -54,28 +77,37 @@ export async function createTestWorkspace() {
     },
     async textInsert(s, id, c, pos, v) {
       const a = Array.from(await data.textValue(s, id, c));
+      range(pos, 0, a.length);
       a.splice(pos, 0, v);
       doc(s, id)[c] = a.join('');
+      touch(s, id);
     },
     async textDelete(s, id, c, pos, n) {
       const a = Array.from(await data.textValue(s, id, c));
+      range(pos, n, a.length);
       a.splice(pos, n);
       doc(s, id)[c] = a.join('');
+      touch(s, id);
     },
     async listPush(s, id, c, v) {
       list(s, id, c).push(v.kind === 'attachment' ? v : v.kind === 'null' ? null : v.value);
+      touch(s, id);
     },
     async listDelete(s, id, c, pos, n) {
-      list(s, id, c).splice(pos, n);
+      const items = list(s, id, c);
+      range(pos, n, items.length);
+      items.splice(pos, n);
+      touch(s, id);
     },
     async listLength(s, id, c) {
-      return list(s, id, c).length;
+      return ((doc(s, id)[c] as unknown[] | undefined) ?? []).length;
     },
     async counterValue(s, id, c) {
       return Number(doc(s, id)[c] ?? 0);
     },
     async counterIncrement(s, id, c, n) {
       doc(s, id)[c] = (await data.counterValue(s, id, c)) + n;
+      touch(s, id);
     },
     async docJson(s, id) {
       return JSON.parse(JSON.stringify(doc(s, id)));
@@ -84,7 +116,7 @@ export async function createTestWorkspace() {
       return JSON.stringify(doc(s, id)).length;
     },
     async flush(s, id) {
-      emit({ type: 'data_changed', space_id: s, doc_id: id });
+      if (dirty.delete(key(s, id))) emit({ type: 'data_changed', space_id: s, doc_id: id });
     },
     async flushAll() {
       for (const name of docs.keys()) {

@@ -1,4 +1,4 @@
-# OFFLINE G SUITE
+# OFFLINE SUITE
 
 **17 apps. One MacBook. One iPhone. No internet required for the demo.**
 
@@ -330,7 +330,7 @@ Film both screens together. Show the disconnected uplink and disabled cellular d
 
 Use once the named apps work on the isolated network. Adjust the list to match the footage.
 
-> I built an OFFLINE G SUITE.
+> I built an OFFLINE SUITE.
 >
 > Docs, Drive, Sheets, Keep, Photos and Meet on my MacBook and iPhone over Wi-Fi with no internet.
 >

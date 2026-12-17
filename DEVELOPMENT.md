@@ -79,14 +79,19 @@ Web sessions can share one Vite server. Use a distinct, stable browser profile s
 | --- | --- |
 | `useWorkspace(workspace)` from `@suite/ui` | Subscribe to address, personal space, device roster, nearby peers, join state and errors. `space` is null before setup. `workspace.snapshot()` reads once. |
 | `documentId(appId, kind, id)` from `@suite/contracts` | Produce a validated app-prefixed document name. Use a stable ID per record. |
-| `workspace.data` | Shared subset of the real [SDK document methods](packages/workspace/index.ts). Pass space explicitly and flush after writes. Use portable values, including number arrays for byte fields. |
+| `workspace.data` | Shared subset of the real [SDK document methods](packages/workspace/index.ts), including `deleteDoc(space, id)` to drop only the local copy and `listSpaces()`. Pass space explicitly and flush after writes. Use portable values, including number arrays for byte fields. Reading a missing document creates an empty local copy, so list before reading records you did not create. Positions past the end throw. Use one value type per collection name. A flush emits `data_changed` only when it had edits to flush. The SDK has no list insert at a position; order records with `orderBetween` keys in a map. |
+| `listDocsByPrefix(data, space, prefix)`, `hasDoc(data, space, id)` from `@suite/workspace` | Sorted document names with a prefix, and an existence check that does not create the document. |
+| `readMap(data, space, id, collection)`, `readList(…)` from `@suite/workspace` | A whole map or list in `docJson` form, or `{}`/`[]` when absent. Ints and floats both read as numbers. Use `mapGet` for one typed value. |
+| `applyTextEdit(data, space, id, collection, before, after)` from `@suite/workspace` | Applies one character-offset delete and insert. Returns false and writes nothing when the stored text is no longer `before`. Does not flush. |
+| `orderBetween(before, after)` from `@suite/workspace` | A string sort key strictly between two keys, or at an end with null. Compare keys with `<` and break ties by record ID, since two offline devices can choose the same key. |
 | `workspace.onEvent(fn)` | Receive SDK event objects with snake_case fields, including changes, removals, messages and receipts. Filter by space and application ID or document prefix. Return the unsubscribe function from React effects. |
 | `workspace.send(peer, content, ephemeral?)` | Send to a peer address over a secure session. Include a version, app slug and stable ID in your payload. Validate received data. Ephemeral messages require a live link. Apps own transcripts and delivery UI. |
 | `workspace.files.put(bytes)` | Save a nonempty Uint8Array in the current personal space. Returns hash, size and holder. Add the display name and MIME type, then store an attachment reference and holder in the document. |
 | `workspace.files.read(hash)` | Read a local Uint8Array or null. Each profile has a separate cache. Files use OPFS on web and Application Support on iOS. Raw files do not receive the SDK's document sealing. |
 | `workspace.files.request(holder, hash, size)` | Start a fetch from a linked device. Listen for `asset_saved` before reading the cache, or handle `data_attachment_unavailable`. The shared service answers requests only for linked devices in the personal space or their direct sessions. |
 | `workspace.publish(event)` and `workspace.onIntegration(fn)` | In-process handoff using the [versioned contracts](packages/contracts/index.ts). Events are transient. Use source records to rebuild a durable view when a screen opens. |
-| `await createTestWorkspace()` from `@suite/workspace/testing` | In-memory document fixture for Node tests. Call `await workspace.close()` after a test. The fixture omits networking, conflict resolution, secure storage and real persistence. |
+| `await createTestWorkspace()` from `@suite/workspace/testing` | In-memory single-device document fixture for Node tests. Call `await workspace.close()` after a test. The fixture omits networking, conflict resolution, secure storage and real persistence. |
+| `await createReplicas(options?)` from `@suite/workspace/replicas` | Real SDK replicas for Node tests: the web binding's WebAssembly engine behind real `Workspace` instances, linked into one personal space over in-memory links. `offline(i)`, `online(i)`, `converge({ prefix })`, `waitFor(check)`, `settle(ms)`, `restart(i)` with `durable: true`, and `close()`. Options: `count` (default 2), `names`, `durable`, `dir`, `link` (default true), `tickMs`, `timeoutMs`. Node only. |
 
 Example of a shared write from an app that already has a personal space.
 
@@ -96,6 +101,23 @@ await workspace.data.mapSet(space, id, 'meta', 'version', { kind: 'int', value: 
 await workspace.data.textInsert(space, id, 'body', 0, 'Packing list');
 await workspace.data.flush(space, id);
 ```
+
+Two replicas going offline, editing and reconnecting, with the SDK's own merge.
+
+```ts
+const net = await createReplicas({ names: ['mac', 'phone'] });
+const [mac, phone] = net.workspaces, space = net.space!;
+net.offline(phone);
+await mac.data.textInsert(space, id, 'body', 0, 'Mac ');
+await mac.data.flush(space, id);
+await phone.data.textInsert(space, id, 'body', 0, 'Phone ');
+await phone.data.flush(space, id);
+net.online(phone);
+await net.converge({ prefix: 'keep.' }); // every online replica holds identical documents
+await net.close();
+```
+
+`converge` never flushes, so a missing flush appears as a timeout listing the differing documents. Edits arrive synchronously over in-memory links, so assert on `converge` or `waitFor` rather than timing. The replicas cover the SDK's merge, replication, linking, attachments and durable restarts. They do not cover Bonjour, WebRTC, the Python and React Native bindings, platform storage or devices. Record which tests use them.
 
 The first file adapter sets an **8 MiB app limit** to bound in-memory transfers. It uses group transfers up to 1 MiB and a direct 1:1 session above that. Establish the direct connection before fetching a large file. External recipients and shared group access require an explicit sharing policy. Local search currently covers launcher entries. Each app should index its own records as its schema stabilizes.
 
