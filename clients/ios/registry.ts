@@ -3,5 +3,5 @@ import type { AppId } from '@suite/contracts';
 import type { AppProps } from '@suite/workspace';
 import type { ComponentType } from 'react';
 export const modules:Partial<Record<AppId,ComponentType<AppProps>>>={
-
+  keep: require('../../apps/keep/ios/index.tsx').default,
 };
