@@ -1,0 +1,151 @@
+# Offline Photos
+
+Capture or import photos, browse a gallery, mark favorites, and organize albums across the Mac and iPhone with no internet. Each photo is its own replicated document in the personal space. Records and thumbnail references sync first. Thumbnails are fetched automatically from a device that holds them. Originals are fetched only when you open one, choose **Download original**, or turn on **Keep on this device**. Bytes are stored by content hash in `workspace.files`, the same cache Drive uses, so a file is stored once per device whichever app brought it.
+
+**First demo.** An iPhone photo of the Mac appears in the Mac gallery, the original downloads on demand and the cached image reopens offline. This passes against the real SDK engine in Node with synthetic image bytes, and in Chromium with two linked browser profiles and a real PNG. It has **not** been run on a simulator, the native Mac app or a physical iPhone (see [Test results](#test-results)).
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `shared/schema.ts` | Document layout, parsing, views (all, favorites, album, trash), sorting, MIME and size helpers |
+| `shared/photos.ts` | Portable operations: add a photo (original + thumbnail), thumbnail fallback and backfill, holder records, favorite, trash, delete, keep, albums, `asset.selected` |
+| `shared/availability.ts` | Pure transfer state machine and availability derivation (local, from a peer, transferring, unavailable) |
+| `shared/library.ts` | `PhotoLibrary` controller: loads records, follows `data_changed`, auto-fetches thumbnails, fetches originals on demand, retry, keep, holder records, thumbnail backfill. No React, DOM or React Native imports |
+| `shared/usePhotos.ts` | React hooks shared by both screens (`useLibrary`, `useImageSource`) plus labels |
+| `web/index.tsx`, `web/photos.css`, `web/thumbnail.ts` | macOS and web screen. Thumbnails use `createImageBitmap` and a canvas. CSS is scoped under `.photos` |
+| `ios/index.tsx` | React Native iPhone screen with camera capture |
+| `tests/model.test.ts` | In-memory fixture and pure state machine tests |
+| `tests/sync.test.ts` | Real SDK replica tests in Node |
+| `tests/browser.mjs`, `tests/harness/` | Real SDK in Chromium with two profiles. The harness mounts the web view while the shell's dev server does not list Photos yet |
+
+## Run
+
+```sh
+npm run dev                                   # already running in this checkout
+npx tsx --test apps/photos/tests/*.test.ts
+npm run typecheck
+node apps/photos/tests/browser.mjs            # needs the dev server
+```
+
+Manual browser check: open `http://localhost:5173/?profile=photos-a` and `?profile=photos-b`, link them from **Devices**, then open **Photos** in both. **Import** on A and watch the tile and its thumbnail appear on B. Open it on B to download the original.
+
+The dev server that was already running when this module was added does **not** list Photos. Its shell shows "This app is planned", because Vite does not watch `apps/` for new files outside its root. A restart of the dev server fixes this, and that belongs to the integration session. Until then, the same screen with the same runtime is at `http://localhost:5173/@fs/<repo>/apps/photos/tests/harness/index.html?profile=photos-a`. Link profiles from the shell first, since the harness has no Devices panel. The Mac app picks up the module on the next `npm run mac:ui`. The iPhone picks it up on the next `npm run ios:registry`.
+
+## Document schema (version 1)
+
+One document per photo, `photos.photo.<id>`, built with `documentId('photos', 'photo', id)`. One per album, `photos.album.<id>`. IDs are time plus random base36, because Hermes lacks `crypto.randomUUID`. Records are found with `listDocsByPrefix`. There is no index document, so concurrent imports never conflict.
+
+**`photos.photo.<id>`**
+
+| Collection | Type | Contents | Concurrent behavior |
+| --- | --- | --- | --- |
+| `files` | map | `original` → attachment `{hash, size, name, mime}`. `thumb` → attachment (optional) | LWW per key. Backfilling a thumbnail never touches `original` |
+| `meta` | map | `v` (int 1), `name`, `mime`, `source` (`camera`/`import`) as text. `width`, `height`, `taken`, `created`, `thumb_w`, `thumb_h` as int. `favorite`, `trashed` as bool | LWW per key, so a favorite on one device and a rename on another both survive |
+| `holders` | map | `<hash>:<address>` → int ms | One key per device and hash. Any device can serve bytes it recorded |
+| `kept` | map | `<address>` → `true` | "Keep on this device", per device |
+
+**`photos.album.<id>`**
+
+| Collection | Type | Contents | Concurrent behavior |
+| --- | --- | --- | --- |
+| `meta` | map | `v` (int 1), `name` (text), `created` (int), `trashed` (bool) | LWW per key |
+| `members` | map | `<photoId>` → int ms added. Removal deletes the key | **One key per photo**, so two devices adding different photos offline both survive (tested) |
+
+- **Bytes never enter documents.** A record is a few hundred bytes, far below the 32 KiB group snapshot limit.
+- **Thumbnails.** On web and macOS, the longest edge is 320 px, encoded as JPEG. Quality drops until the file is at most **256 KiB**, well under the 1 MiB group blob cap, so thumbnails never need a direct session. Without a generator (the iPhone today, or an undecodable format such as HEIC in Chromium), an original of 256 KiB or less is its own thumbnail (same hash, no second copy). Larger originals get no thumbnail at import. The first device with a generator that downloads the original writes one (`setThumbnail`, LWW on `files.thumb`), and the importing phone then fetches it automatically (tested).
+- **Reads** check `hasDoc` first, because reading a missing name creates an empty local copy.
+- **Removal.** Trash is the `trashed` flag, restorable from the Trash view. **Delete forever** calls `removeDoc` and is offered only from Trash. A concurrent edit on another device can revive the record, as the SDK documents. Bytes stay in each device's cache because the shared file service has no delete, and Drive may reference the same hash. Deleting an album sets its `trashed` flag. Its photos stay in the library.
+- **Flushing.** Each operation is one discrete action and flushes before returning. The screens also `flushAll` on unmount, and the iPhone screen does so when the app leaves `active`.
+- **No personal space.** The web screen explains the situation and offers **Create workspace**, with a warning that two spaces cannot merge later. The iPhone screen asks the user to link from Devices.
+
+## Sync, availability and transfers
+
+`PhotoLibrary` (in `shared/library.ts`) is the only place that requests bytes. The steps run in this order.
+
+1. **Records** replicate as documents. `data_changed` refreshes one record.
+2. **Thumbnails** are fetched automatically, at most 3 at a time, and only from a holder that is **nearby** (`snapshot().nearby`). Holders are linked devices listed in `holders` for that hash, nearby ones first. A failed thumbnail does not retry in a loop. It retries once each time a device comes into range, or when the user taps **Retry**.
+3. **Originals** are fetched only on request: opening a photo in the viewer when a holder is nearby, **Download original**, **Retry**, or **Keep on this device**. An explicit request also goes to a holder that is away. The SDK queues it and completes it after reconnect, and the screen shows "Waiting for …". `workspace.files.request` uses the group path up to 1 MiB and a direct 1:1 session above that. Both are tested in replicas.
+4. When bytes arrive (`asset_saved`, including bytes Drive fetched for the same hash), the device records itself under `holders`. Other devices can then fetch from it while the original importer is away.
+
+**States** (`shared/availability.ts`, shown on tiles and in the viewer):
+
+| State | Meaning | UI |
+| --- | --- | --- |
+| `local` | Bytes are in this device's cache | "On this device". Opens offline. **Save a copy** |
+| `peer` | A linked holder is nearby | "Available from …", **Download original** |
+| `transferring` | A request is in flight. `waiting` when its holder is away | Spinner, "Transferring from …" / "Waiting for …" |
+| `unavailable` | `holder_away`, `no_holder`, `declined`/`evicted`, `timeout`, `peer_gone`, `rejected` | Plain-language reason and **Retry** |
+| `none` | No reference, for example no thumbnail yet | "No preview yet" |
+
+The transfer machine is `idle → requesting → done | failed`. A refusal (`data_attachment_unavailable`) from the holder being asked moves on to the next untried holder, and fails only when none remain. A request times out after 60 s (180 s above 1 MiB). Late bytes are still accepted. If the library believes it holds a hash but the cache read returns nothing (for example, cleared browser storage), the belief and this device's holder record are withdrawn.
+
+## Photos → other apps
+
+**Use in another app** publishes `{ v: 1, type: 'asset.selected', asset }` with `workspace.publish`. The asset contains the original's `hash`, `size`, `mime`, display `name` and `holder`. The holder is this device when it has the bytes, otherwise the best linked holder (nearby first). The event is in-process and transient. Docs, Slides, Mail and Sites need to consume it. Photos never writes Drive's documents. The two apps share bytes only through the content-hash cache.
+
+## Dependencies and permissions
+
+No new packages. The screens use packages the clients already install: `react`, `react-native`, `lucide-react` (web), `lucide-react-native` with `react-native-svg` (iPhone), and from the iOS client, `react-native-camera-kit` (capture), `react-native-fs` (reading the captured file and caching image files for display) and `react-native-permissions` (camera prompt). The workspace packages used are `@suite/workspace` (including `@suite/workspace/files` for base64) and `@suite/ui`/`@suite/contracts`.
+
+- **Web/macOS:** `<input type="file" accept="image/*" capture="environment">` for **Take photo** (opens the camera on mobile browsers and a file picker on the Mac), **Import** with multiple files, and drag and drop. No permission is needed for file input. In WKWebView, check that the file input opens the standard panel.
+- **iPhone:** camera capture with `react-native-camera-kit`. The camera permission already exists (`NSCameraUsageDescription`).
+
+## Integration needs
+
+1. **Restart the dev server**, or make Vite watch `apps/*/web/index.tsx` for added files, so the shell lists Photos (and any other newly added app). Then run `npm run mac:ui` and `npm run ios:registry` / an iOS build to include the module.
+2. **`NSCameraUsageDescription` text** in `clients/ios/ios/OfflineSuite/Info.plist` currently says "Scan a one-time code to link this iPhone…". It should also cover taking photos, for example "Scan link codes and take photos for Offline Photos."
+3. **iPhone thumbnails need a native image library.** The iOS client has no resizer, so phone captures over 256 KiB have no preview until a Mac or browser opens the original and backfills one. Add one of `@bam.tech/react-native-image-resizer` or `@react-native-community/image-editor` (CocoaPods + rebuild), then pass a `makeThumbnail` in `ios/index.tsx` (`options`). The shared code already accepts it.
+4. **Import from the iPhone photo library** needs a picker (`react-native-image-picker` or a PHPicker module) and `NSPhotoLibraryUsageDescription`. Today the iPhone can only capture. Saving downloaded photos to the camera roll would also need `NSPhotoLibraryAddUsageDescription`.
+5. **HEIC.** iPhone camera-kit captures are JPEG. HEIC files imported in Chromium cannot be decoded, so they get no generated thumbnail and show "No preview yet" until a WKWebView/Safari device backfills one. Show the original only where the platform decodes it.
+6. **Large originals.** Fetches above 1 MiB use `fetchAttachment` over a direct 1:1 session. This works in the replicas, but it is untested between the Python Mac helper and the iPhone, or the browser and the iPhone. Shared API wish: an existence check (`files.has(hash)`) that does not read a whole file, and a way to evict cached bytes so **Keep on this device** can also mean "free space on the others".
+7. **Consumers of `asset.selected`** (Docs, Slides, Mail, Sites) are not built here.
+
+## Test results
+
+Run on 2026-12-18 on macOS (Apple Silicon), Node 24.18.1, suite commit `1ab0754` plus uncommitted work from parallel sessions, SDK checkout `11afca84`.
+
+**In-memory fixture and pure logic** (`createTestWorkspace`: one device, no networking, merging or persistence): **11/11 pass** in `tests/model.test.ts`.
+- One versioned document per photo, with metadata in separate keys. The original and thumbnail are in the file cache with holder records.
+- A tiny original is its own thumbnail. A large one without a generator gets none. A generator that is broken or too big falls back the same way.
+- The library backfills a thumbnail and the source dimensions.
+- Favorites, trash, restore and delete forever. Gallery order.
+- Albums: per-member keys, add, remove, rename, trash. Album views hide trashed photos.
+- Reading unknown records creates no empty copy. Parsing tolerates malformed input.
+- The transfer state machine: next holder on refusal, timeout, retry, late bytes.
+- Availability derivation and labels.
+- `asset.selected` publishing.
+- A stale local belief is corrected on read.
+
+**Real SDK in Node** (`createReplicas`: the engine's WebAssembly build behind real `Workspace`s, two replicas named `mac` and `phone` linked over in-memory links, synthetic byte arrays as images): **7/7 pass** in `tests/sync.test.ts`, three consecutive runs.
+- **First demo.** The phone adds a 600 KB "photo" with a 2 KB thumbnail. The Mac shows the record and fetches the thumbnail by itself (bytes and SHA-256 verified). The original is **not** fetched without asking. After `requestOriginal`, the state goes `transferring → local`, and the bytes match by `deepEqual` and SHA-256. The phone learns the Mac's holder records, and the documents converge. With the phone offline, the cached original reads back on the Mac, including from a freshly started library.
+- A 1.5 MiB original is fetched over the direct 1:1 path on request.
+- A phone without an image library imports a large original. The Mac backfills a thumbnail after downloading, and the phone fetches that thumbnail automatically.
+- Offline album edits on both sides merge on reconnect. The Mac adds `c`, removes `a` and renames, while the phone adds `d` and creates a second album. The result has members `b, c, d`, the new name, and both albums.
+- Missing bytes: a refusal shows `unavailable/declined`. Holder away: a request waits, times out to `unavailable`, and after reconnect **Retry** completes it.
+- **Keep on this device** fetches the original, records the keep for this device only, and completes for a photo kept while its holder was away.
+- Durable restart of the Mac with the phone away keeps identity, the space, the photo record, the album, and the downloaded original and thumbnail as `local`.
+
+**Browser, web client** (`tests/browser.mjs`: headless Chromium via Playwright against the running dev server, durable profiles `photos-a`/`photos-b` linked through the shell's Devices panel over the BroadcastChannel tab transport, Photos mounted through `tests/harness/` because the running shell does not list it yet): **pass, 3 of 3 runs**.
+- A imports a real 875 KB noisy PNG. A shows its own canvas-made thumbnail.
+- B shows the tile and fetches the ~30 KB JPEG thumbnail automatically. Before the photo is opened, B's original badge reads "On another device".
+- Opening it on B downloads the original. Its SHA-256 equals A's file.
+- An album B creates from the viewer appears on A.
+- After B reopens, the cached original shows as local and renders.
+- There were no page errors.
+
+Tabs on one origin cannot be separated, so the network break is covered only by the Node replicas. Screens were also checked by screenshot (gallery grid, viewer panel).
+
+**Not run:** the native Mac app, the iPhone simulator, a physical iPhone (no device was available to this session), the camera path of `ios/index.tsx` (`react-native-camera-kit` capture → `react-native-fs` read), React Native rendering of `file://` cache images, WebRTC Direct and Bonjour transports, real JPEG/HEIC decoding on iOS, and anything with the router uplink cut. The iPhone screen is type-checked only.
+
+**Typecheck:** `npm run typecheck` passes for the whole project (exit 0), including other sessions' in-progress files at the time of the run. Tests and the harness are outside the root `tsconfig` include list, as for the other apps.
+
+## Remaining gaps
+
+- [ ] Integration: dev server restart, `npm run mac:ui`, `npm run ios:registry`, then the first demo on a MacBook and physical iPhone with the uplink cut. Record the results here.
+- [ ] iPhone thumbnails and library import need native dependencies (see Integration needs 3 and 4).
+- [ ] No multi-select in the gallery. Photos join albums one at a time from the viewer, or by importing while an album is open.
+- [ ] The cache has no eviction or size accounting. **Keep on this device** pins and fetches, but other devices' copies are never freed. The iPhone's display cache (`Caches/photos-view`) is left to iOS to purge.
+- [ ] Album order is by addition time. There is no manual reordering, cover choice or album sharing beyond the personal space.
+- [ ] EXIF is not read. `taken` is the file's modification time on web and the capture time on iPhone. Orientation relies on `createImageBitmap`'s default `from-image`.
+- [ ] Each photo and album uses one SDK document. A library approaching the SDK's 1024-name peer budget per space needs partitioning or archival.
