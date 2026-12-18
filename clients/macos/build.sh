@@ -14,7 +14,9 @@ cp ../../../offline-protocol-sdk/bindings/python/{LICENSE,EXPORT.md,THIRD-PARTY-
 (cd ../.. && node_modules/.bin/vite build --config clients/web/vite.config.ts --mode macos --base ./ --emptyOutDir --outDir "$resources/UI")
 swift Icon.swift "$root/build/Suite.iconset"
 iconutil -c icns build/Suite.iconset -o "$resources/Suite.icns"
-swiftc -swift-version 5 -target arm64-apple-macos14.0 -O Host.swift -o "$contents/MacOS/OfflineSuite"
+# FoundationModels (AI) exists from macOS 26, so it is weak-linked for older systems.
+swiftc -swift-version 5 -target arm64-apple-macos14.0 -O Host.swift \
+  -Xlinker -weak_framework -Xlinker FoundationModels -o "$contents/MacOS/OfflineSuite"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 echo "Built $app"

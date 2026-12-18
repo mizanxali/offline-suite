@@ -1,4 +1,7 @@
 import AppKit
+#if canImport(FoundationModels)
+  import FoundationModels
+#endif
 import Security
 import UniformTypeIdentifiers
 import WebKit
@@ -69,6 +72,108 @@ final class BundleFiles: NSObject, WKURLSchemeHandler {
 }
 
 typealias Reply = (Any?, String?) -> Void
+
+// Apple's on-device model for the AI app (apps/ai). The page calls `aiStatus`
+// and `aiGenerate`; the AI worker in clients/macos/runtime.ts uses them to
+// answer requests from every linked device. Nothing leaves the Mac. Errors
+// reply as "<code>: <message>" with code context, guardrail, unavailable or
+// other, which apps/ai/shared/worker.ts maps to what the person sees.
+enum Assistant {
+  static let label = "Apple on-device model"
+
+  /// Handles an AI bridge method and returns true, or returns false for any other method.
+  static func handle(_ method: String, _ args: [Any], reply: @escaping Reply) -> Bool {
+    switch method {
+    case "aiStatus":
+      reply(status(), nil)
+    case "aiGenerate":
+      guard args.count == 2, let instructions = args[0] as? String, let prompt = args[1] as? String,
+        instructions.utf8.count <= 4096, prompt.utf8.count <= 32 * 1024
+      else {
+        reply(nil, "other: Invalid request")
+        return true
+      }
+      generate(instructions, prompt, reply)
+    default:
+      return false
+    }
+    return true
+  }
+
+  static func status() -> [String: Any] {
+    #if canImport(FoundationModels)
+      if #available(macOS 26.0, *) {
+        switch SystemLanguageModel.default.availability {
+        case .available:
+          return ["available": true, "reason": "", "model": label]
+        case .unavailable(let why):
+          let reason: String
+          switch why {
+          case .deviceNotEligible: reason = "This Mac does not support Apple Intelligence."
+          case .appleIntelligenceNotEnabled:
+            reason = "Apple Intelligence is turned off in System Settings."
+          case .modelNotReady: reason = "The model is still preparing. Try again soon."
+          @unknown default: reason = "The model is unavailable."
+          }
+          return ["available": false, "reason": reason, "model": label]
+        @unknown default:
+          return ["available": false, "reason": "The model is unavailable.", "model": label]
+        }
+      }
+    #endif
+    return ["available": false, "reason": "The on-device model needs macOS 26 or later.", "model": label]
+  }
+
+  static func generate(_ instructions: String, _ prompt: String, _ reply: @escaping Reply) {
+    #if canImport(FoundationModels)
+      if #available(macOS 26.0, *) {
+        // Keeps App Nap from slowing a request while the window is closed.
+        let activity = ProcessInfo.processInfo.beginActivity(
+          options: .userInitiated, reason: "Answering an AI request")
+        Task {
+          var text: String?
+          var failure: String?
+          do {
+            let session = LanguageModelSession(instructions: instructions)
+            let response = try await session.respond(
+              to: prompt, options: GenerationOptions(temperature: 0.3, maximumResponseTokens: 800))
+            text = response.content
+          } catch {
+            failure = "\(code(for: error)): \(error.localizedDescription)"
+          }
+          ProcessInfo.processInfo.endActivity(activity)
+          let (result, problem) = (text, failure)
+          await MainActor.run { reply(result, problem) }
+        }
+        return
+      }
+    #endif
+    reply(nil, "unavailable: The on-device model needs macOS 26 or later.")
+  }
+
+  #if canImport(FoundationModels)
+    /// macOS 27 throws LanguageModelError; macOS 26 throws the older GenerationError.
+    @available(macOS 26.0, *)
+    static func code(for error: Error) -> String {
+      if #available(macOS 27.0, *), let e = error as? LanguageModelError {
+        switch e {
+        case .contextSizeExceeded: return "context"
+        case .guardrailViolation, .refusal: return "guardrail"
+        default: return "other"
+        }
+      }
+      if let e = error as? LanguageModelSession.GenerationError {
+        switch e {
+        case .exceededContextWindowSize: return "context"
+        case .guardrailViolation, .refusal: return "guardrail"
+        case .assetsUnavailable: return "unavailable"
+        default: return "other"
+        }
+      }
+      return "other"
+    }
+  #endif
+}
 
 final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
   weak var view: WKWebView?
@@ -142,6 +247,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       reply(NSNull(), nil)
       return
     }
+    if Assistant.handle(method, args, reply: reply) { return }
     serial += 1
     let id = serial
     pending[id] = reply
@@ -306,6 +412,8 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
     // Slides' audience view calls requestFullscreen.
     configuration.preferences.isElementFullscreenEnabled = true
+    // The AI worker runs in the page and answers phone requests while the window is closed.
+    configuration.preferences.inactiveSchedulingPolicy = .none
     web = WKWebView(frame: .zero, configuration: configuration)
     web.navigationDelegate = self
     web.uiDelegate = self

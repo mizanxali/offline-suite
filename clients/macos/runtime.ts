@@ -1,5 +1,6 @@
 import { Workspace, type Documents, type EngineEvent } from '@suite/workspace';
 import { fromByteArray, toByteArray } from '@suite/workspace/files';
+import { startWorker, type Model, type ModelStatus } from '../../apps/ai/shared/worker';
 
 export type MacStatus = { address: string; nearby: string[]; lan: boolean; bluetooth: boolean };
 declare global {
@@ -81,6 +82,15 @@ export async function openMac() {
       /* The native host owns the engine across window closures. */
     },
   });
+  // Answers AI requests from every linked device with Apple's on-device model
+  // (Host.swift). It lives as long as the app, not the AI screen, so the phone
+  // gets answers while the window is closed or another app is open.
+  const ai: Model = {
+    label: 'Apple on-device model',
+    status: () => call<ModelStatus>('aiStatus'),
+    generate: (instructions, prompt) => call<string>('aiGenerate', instructions, prompt),
+  };
+  startWorker(workspace, ai, { log: (message, error) => console.warn(message, error) });
   if (!initial.lan)
     workspace.report(
       'Wi-Fi discovery is unavailable. Check Local Network access in Settings, then retry in Devices.',
