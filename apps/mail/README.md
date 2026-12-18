@@ -159,6 +159,12 @@ npm run typecheck
 - **Sync:** letters went from the phone to the Mac and from the Mac to the phone. A PDF attached on the phone through Android's picker arrived *On this device · verified*, and the letter showed *Delivered*.
 - **One person:** these are one person's linked devices. Replying to a letter from your own other device leaves the draft with no recipient, so the two-person check below is still open.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the folder bar and new letter editor.
+
+The app suite passed 17 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

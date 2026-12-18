@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import {
   useCallback,
   useEffect,
@@ -71,7 +72,7 @@ export default function DriveApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="drive">
-        <h1>Drive</h1>
+        <AppTitle id="drive" />
         <div className="drive-empty">
           <p>Files live in your personal workspace so your linked devices can open them.</p>
           <p>
@@ -204,7 +205,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
       }}
     >
       <div className="drive-head">
-        <h1>Drive</h1>
+        <AppTitle id="drive" />
         <small role="status">{syncLabel(drive.net)}</small>
         <div className="drive-actions">
           {!trashView && (
@@ -317,7 +318,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
           </div>
           {!drive.ready && <p className="drive-muted">Loading…</p>}
           {drive.ready && !shown.length && (
-            <div className="drive-drop-hint">
+            <div className="drive-drop-hint app-empty">
               {trashView ? (
                 <p>Trash is empty.</p>
               ) : (

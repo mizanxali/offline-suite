@@ -129,6 +129,12 @@ npm run typecheck
 - **Live location:** the phone asked for location once and started sharing. A spot set with **Set my position on the map** showed on the Mac as a live dot. No GPS fix arrived indoors within a minute, so a real position is still to be checked.
 - **Found and fixed:** the permission dialog pauses the activity, which read as leaving the app and ended the first share. The locator now asks before watching and ignores that pause.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered search and the map viewport.
+
+The app suite passed 24 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

@@ -37,8 +37,20 @@ button {
   background: white;
   transition:
     background-color 0.15s,
-    scale 0.15s,
+    scale 0.15s cubic-bezier(0.2, 0, 0, 1),
     box-shadow 0.15s;
+}
+:where(.module) select {
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  padding: 8px 10px;
+  background-color: white;
+  border: 1px solid #d5dfd9;
+  border-radius: 10px;
+  cursor: pointer;
 }
 button:hover {
   background: #eff5f1;
@@ -83,7 +95,7 @@ form,
   justify-content: space-between;
 }
 .bar {
-  height: 76px;
+  height: 64px;
 }
 .brand {
   letter-spacing: -0.65px;
@@ -126,7 +138,7 @@ i {
   background: #188955;
 }
 main {
-  padding-block: 54px;
+  padding-block: 36px;
 }
 h1 {
   font-size: 38px;
@@ -182,7 +194,7 @@ textarea {
   display: grid;
   grid-template-columns: 1fr 296px;
   gap: 44px;
-  margin-top: 38px;
+  margin-top: 28px;
 }
 .sectionTitle {
   margin-bottom: 20px;
@@ -196,7 +208,7 @@ textarea {
   position: relative;
   flex-direction: column;
   gap: 11px;
-  height: 126px;
+  height: 116px;
   border: 0;
   background: white;
   box-shadow:
@@ -204,11 +216,17 @@ textarea {
     0 2px 3px #1b392f06;
   border-radius: 17px;
 }
-.tile span {
+.app-mark {
   display: grid;
   place-items: center;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, white);
+  flex: none;
+  color: white;
+  background: var(--accent);
+  background-image: linear-gradient(155deg, #ffffff26, transparent 52%, #0002);
+  box-shadow:
+    inset 0 1px 1px #ffffff40,
+    inset 0 -1px 2px #0001,
+    0 3px 7px color-mix(in srgb, var(--accent) 18%, transparent);
   width: 52px;
   height: 52px;
   border-radius: 16px;
@@ -217,20 +235,24 @@ textarea {
   position: absolute;
   top: 12px;
   right: 12px;
-  color: #657971;
+  color: var(--accent);
+  opacity: 0;
+}
+.tile:is(:hover, :focus-visible) > svg {
+  opacity: 1;
 }
 .tile:hover {
   background: white;
   box-shadow:
-    0 0 0 1px #bccfc6,
+    0 0 0 1px color-mix(in srgb, var(--accent) 45%, white),
     0 5px 15px #1b392f0e;
 }
-aside section {
+.layout > aside section {
   padding: 22px;
   border-radius: 22px;
 }
 .deviceCard {
-  background: #104d44;
+  background: linear-gradient(135deg, #17685c, #103e39);
   color: white;
 }
 .deviceCard p {
@@ -288,6 +310,7 @@ dialog {
 }
 dialog::backdrop {
   background: #102d2b55;
+  backdrop-filter: blur(4px);
 }
 .manager h2 {
   margin-bottom: 21px;
@@ -343,8 +366,94 @@ summary {
 dialog [role='alert'] {
   margin-top: 32px;
 }
-.module h1 {
-  margin-top: 28px;
+.app-content {
+  padding-block: 8px 32px;
+}
+.back-home {
+  color: #20524a;
+  border-color: transparent;
+  padding-inline: 10px;
+  margin-left: -10px;
+}
+.module .app-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(26px, 3vw, 32px);
+  font-weight: 670;
+  letter-spacing: -1px;
+  margin: 0;
+}
+.app-title .app-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+}
+.module {
+  --panel-shadow: 0 1px 2px #102e2706, 0 5px 18px #102e2706;
+}
+.module button.primary:enabled:hover {
+  box-shadow: inset 0 0 0 100px #00000012;
+}
+.module :is(button, a, summary):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--app-color) 75%, black);
+  outline-offset: 2px;
+}
+.module .app-search:focus-within,
+.picker-search:focus-within {
+  box-shadow: 0 0 0 2px var(--app-color, #106052);
+}
+.module :is(input, textarea, select) {
+  accent-color: var(--app-color);
+}
+.module .app-empty > svg:first-child {
+  color: color-mix(in srgb, var(--app-color) 85%, black);
+  background: color-mix(in srgb, var(--app-color) 10%, white);
+  width: 68px;
+  height: 68px;
+  padding: 16px;
+  border-radius: 22px;
+}
+.module :is(.docs-start, .photos-empty, .cv-empty, .sl-empty).app-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  margin: 24px auto;
+  padding: 40px 20px;
+  text-align: center;
+  border: 0;
+}
+.module .app-empty > p {
+  max-width: 44ch;
+  margin: 8px auto;
+  text-wrap: balance;
+  color: #455d58;
+}
+@media (max-width: 600px) {
+  .module .app-title {
+    gap: 8px;
+  }
+  .app-title .app-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+  .module .app-search:not(.ai-search) {
+    order: 5;
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  .module :is(.keep-head, .contacts-head, .maps-head) {
+    gap: 10px;
+  }
+  .module input[type='search'],
+  .search input {
+    font-size: 16px;
+  }
+  .tile {
+    padding-inline: 4px;
+  }
 }
 blockquote {
   overflow-wrap: anywhere;
@@ -371,10 +480,10 @@ blockquote {
 @media (max-width: 740px) {
   .layout {
     display: flex;
-    flex-direction: column-reverse;
+    flex-direction: column;
     margin-top: 24px;
   }
-  aside {
+  .layout > aside {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
@@ -408,18 +517,18 @@ blockquote {
     font-size: 31px;
   }
   .tile {
-    height: 106px;
+    height: 100px;
   }
   .grid {
     gap: 10px;
   }
-  .tile span {
+  .app-mark {
     width: 44px;
     height: 44px;
   }
 }
 @media (max-width: 540px) {
-  aside {
+  .layout > aside {
     display: flex;
     flex-direction: column;
   }

@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   Camera,
@@ -53,7 +54,7 @@ export default function Photos({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="photos">
-        <h1>Photos</h1>
+        <AppTitle id="photos" />
         <div className="photos-empty">
           <p>Photos live in your personal workspace so your linked devices can share them.</p>
           <p>
@@ -183,7 +184,7 @@ function Gallery({ w, space }: { w: Workspace; space: string }) {
       onDrop={drop}
     >
       <div className="photos-head">
-        <h1>Photos</h1>
+        <AppTitle id="photos" />
         <small>{syncLabel(ws)}</small>
         <span className="photos-grow" />
         {importing > 0 && (
@@ -245,7 +246,7 @@ function Gallery({ w, space }: { w: Workspace; space: string }) {
       {!state.ready ? (
         <p className="photos-muted">Loading photos…</p>
       ) : shown.length === 0 ? (
-        <div className="photos-empty">
+        <div className="photos-empty app-empty">
           <Images size={36} />
           <p>
             {view.kind === 'trash'
@@ -254,7 +255,7 @@ function Gallery({ w, space }: { w: Workspace; space: string }) {
                 ? 'Heart a photo to see it here.'
                 : view.kind === 'album'
                   ? 'This album is empty. Open a photo and add it, or import photos while this album is open.'
-                  : 'Take or import a photo, or drop image files here. Photos taken on your iPhone appear here when your devices connect.'}
+                  : 'Take or import a photo, or drop image files here. Photos from your phone appear here when your devices connect.'}
           </p>
         </div>
       ) : (

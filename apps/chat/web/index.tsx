@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   ArrowLeft,
@@ -7,6 +8,7 @@ import {
   CircleAlert,
   Clock,
   Copy,
+  MessagesSquare,
   MessageSquarePlus,
   Reply,
   Send,
@@ -32,7 +34,7 @@ export default function ChatApp({ workspace }: AppProps) {
   if (!store)
     return (
       <div className="chat-app">
-        <h1>Chat</h1>
+        <AppTitle id="chat" />
         <p className="ch-muted">Opening your conversations…</p>
       </div>
     );
@@ -43,7 +45,7 @@ export default function ChatApp({ workspace }: AppProps) {
   return (
     <div className="chat-app">
       <div className="ch-head">
-        <h1>Chat</h1>
+        <AppTitle id="chat" />
         <small>
           {state.nearby.length
             ? `${state.nearby.length} ${state.nearby.length === 1 ? 'device' : 'devices'} in reach`
@@ -69,7 +71,8 @@ export default function ChatApp({ workspace }: AppProps) {
           ) : conv ? (
             <Thread key={conv.id} store={store} conv={conv} back={() => select(null)} />
           ) : (
-            <div className="ch-empty">
+            <div className="ch-empty app-empty">
+              <MessagesSquare aria-hidden />
               <p>
                 Pick a conversation or start a new one. Messages are encrypted end to end and travel directly between
                 devices, with no internet.

@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import {
   useCallback,
   useEffect,
@@ -79,7 +80,7 @@ export default function MapsApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="maps">
-        <h1>Maps</h1>
+        <AppTitle id="maps" />
         <div className="maps-empty">
           <p>Saved places and routes live in your personal workspace so your linked devices can share them.</p>
           <p>
@@ -277,8 +278,8 @@ function MapScreen({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="maps">
       <div className="maps-head">
-        <h1>Maps</h1>
-        <label className="maps-search">
+        <AppTitle id="maps" />
+        <label className="maps-search app-search">
           <Search size={16} />
           <input
             value={query}

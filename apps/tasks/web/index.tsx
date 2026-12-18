@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -63,7 +64,7 @@ export default function TasksApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="tasks">
-        <h1>Tasks</h1>
+        <AppTitle id="tasks" />
         <div className="tasks-empty">
           <p>Tasks live in your personal workspace so your linked devices can share them.</p>
           <p>
@@ -154,7 +155,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="tasks">
       <div className="tasks-head">
-        <h1>Tasks</h1>
+        <AppTitle id="tasks" />
         <small role="status">{syncLabel(state)}</small>
         <span className="tasks-grow" />
         {permission === 'default' && (
@@ -215,7 +216,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
             setOpen(null);
           }}
         />
-        <main className="tasks-main" aria-label={list.title}>
+        <section className="tasks-main" aria-label={list.title}>
           <ListHeader
             t={t}
             list={list}
@@ -250,7 +251,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
           {!t.ready ? (
             <p className="tasks-muted">Opening tasks…</p>
           ) : !view.open.length && !view.completed.length ? (
-            <div className="tasks-none">
+            <div className="tasks-none app-empty">
               <ListTodo size={42} strokeWidth={1.4} />
               <p>No tasks yet. Add one above.</p>
             </div>
@@ -276,7 +277,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
               {view.completed.length > 0 && <Completed t={t} tasks={view.completed} now={now} zone={zone} open={setOpen} />}
             </>
           )}
-        </main>
+        </section>
         {openTask && (
           <Details
             key={openTask.id}

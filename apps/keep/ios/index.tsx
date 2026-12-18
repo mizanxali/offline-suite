@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -160,7 +161,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
     <KeyboardAvoidingView style={s.page} behavior="padding">
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.row}>
-          <Text style={s.title}>Keep</Text>
+          <Text accessibilityRole="header" style={s.title}>Keep</Text>
           <Text style={s.muted}>{syncLabel(state)}</Text>
         </View>
         <TextInput
@@ -202,7 +203,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
         {!keep.ready ? (
           <Text style={s.muted}>Opening notes…</Text>
         ) : !shown.length ? (
-          <Text style={[s.muted, { textAlign: 'center', paddingVertical: 40 }]}>
+          <EmptyState id="keep">
             {query
               ? 'No matching notes.'
               : view.kind === 'trash'
@@ -210,7 +211,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
                 : view.kind === 'archive'
                   ? 'Archived notes appear here.'
                   : 'Notes you add appear here.'}
-          </Text>
+          </EmptyState>
         ) : (
           shown.map((n) => <Card key={n.doc} note={n} keep={keep} open={() => setOpen(n.doc)} />)
         )}
@@ -735,7 +736,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: { fontWeight: '600', color: 'white', fontSize: 15 },
-  quiet: { padding: 8, minHeight: 40, minWidth: 40, alignItems: 'center', justifyContent: 'center' },
+  quiet: { padding: 8, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   quietText: { color: p.accent, fontWeight: '600', fontSize: 15 },
   editorBar: { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderColor: '#0000001a' },
 });

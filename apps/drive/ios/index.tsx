@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Alert,
@@ -219,7 +220,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
   return (
     <ScrollView style={s.page} contentContainerStyle={s.content}>
       <View style={s.rowBetween}>
-        <Text style={s.title}>
+        <Text accessibilityRole="header" style={[s.title, { flexShrink: 1 }]} numberOfLines={2}>
           {trash ? 'Trash' : path.length ? path[path.length - 1].name : 'Drive'}
         </Text>
         <Text style={s.muted}>{syncLabel(drive.net)}</Text>
@@ -278,9 +279,9 @@ function Board({ w, space }: { w: Workspace; space: string }) {
       </View>
       {!drive.ready && <Text style={s.muted}>Loading…</Text>}
       {drive.ready && !shown.length && (
-        <Text style={[s.muted, { paddingVertical: 24, textAlign: 'center' }]}>
+        <EmptyState id="drive">
           {trash ? 'Trash is empty.' : 'No files here yet. Import one, or add files on your Mac.'}
-        </Text>
+        </EmptyState>
       )}
       <View style={s.list}>
         {shown.map((e) => (
@@ -1003,6 +1004,7 @@ const s = StyleSheet.create({
   },
   noticeText: { fontSize: 14, color: p.ink },
   button: {
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1012,10 +1014,11 @@ const s = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
-    minHeight: 40,
+    minHeight: 44,
   },
   buttonText: { fontSize: 15, color: p.ink, fontWeight: '500' },
   primary: {
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1023,10 +1026,11 @@ const s = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    minHeight: 40,
+    minHeight: 44,
   },
   primaryText: { fontSize: 15, color: 'white', fontWeight: '600' },
   quiet: {
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

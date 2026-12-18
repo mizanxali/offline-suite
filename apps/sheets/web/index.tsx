@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { BarChart3, ClipboardList, LineChart, Plus, Sheet, Table2 } from 'lucide-react';
 import type { AppProps, Workspace } from '@suite/workspace';
@@ -26,7 +27,7 @@ export default function SheetsApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="sheets">
-        <h1>Sheets</h1>
+        <AppTitle id="sheets" />
         <div className="sheets-empty">
           <p>Sheets live in your personal workspace so your linked devices can share them.</p>
           <p>
@@ -64,7 +65,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="sheets">
       <div className="sheets-head">
-        <h1>Sheets</h1>
+        <AppTitle id="sheets" />
         {list.sheets.length > 0 && (
           <select
             aria-label="Sheet"
@@ -78,7 +79,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
             ))}
           </select>
         )}
-        <button onClick={() => void create(false)}>
+        <button className="primary" onClick={() => void create(false)}>
           <Plus size={16} /> New sheet
         </button>
         <button onClick={() => void create(true)}>
@@ -89,7 +90,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
       {!list.ready ? (
         <p className="sheets-muted">Opening sheets…</p>
       ) : !current ? (
-        <div className="sheets-none">
+        <div className="sheets-none app-empty">
           <Table2 size={42} strokeWidth={1.4} />
           <p>Create a sheet, or start from the sample budget with a total and a chart.</p>
         </div>

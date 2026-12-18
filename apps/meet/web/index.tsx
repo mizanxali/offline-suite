@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   BookUser,
@@ -42,14 +43,14 @@ export default function MeetApp({ workspace }: AppProps) {
   if (!manager || !meet.ready)
     return (
       <div className="meet-app">
-        <h1>Meet</h1>
+        <AppTitle id="meet" />
         <p className="mt-muted">Opening Meet…</p>
       </div>
     );
   return (
     <div className="meet-app">
       <div className="mt-head">
-        <h1>Meet</h1>
+        <AppTitle id="meet" />
         <small>
           {ws.nearby.length
             ? `${ws.nearby.length} ${ws.nearby.length === 1 ? 'device' : 'devices'} in reach`

@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ClipboardList, Plus, Trash2, X } from 'lucide-react';
 import type { AppProps, Workspace } from '@suite/workspace';
@@ -27,7 +28,7 @@ export default function FormsApp({ workspace, onClose }: AppProps) {
   if (!space)
     return (
       <div className="forms">
-        <h1>Forms</h1>
+        <AppTitle id="forms" />
         <div className="forms-card forms-narrow">
           <p>Forms and their responses live in your personal workspace, so your linked devices share them.</p>
           <p>
@@ -80,7 +81,7 @@ function Studio({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="forms">
       <div className="forms-head">
-        <h1>Forms</h1>
+        <AppTitle id="forms" />
         <small role="status">{syncLabel(state)}</small>
       </div>
       <div className="forms-layout">
@@ -129,7 +130,7 @@ function Studio({ w, space }: { w: Workspace; space: string }) {
               />
             </>
           ) : !form ? (
-            <div className="forms-empty">
+            <div className="forms-empty app-empty">
               <ClipboardList size={40} />
               <p>{forms.ready ? 'Create a form to collect responses from your devices.' : 'Loading…'}</p>
             </div>

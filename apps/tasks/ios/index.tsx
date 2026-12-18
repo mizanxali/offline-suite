@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -200,7 +201,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
     <KeyboardAvoidingView style={s.page} behavior="padding">
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.row}>
-          <Text style={s.title}>Tasks</Text>
+          <Text accessibilityRole="header" style={s.title}>Tasks</Text>
           <Text style={[s.muted, { flexShrink: 1, textAlign: 'right' }]}>{syncLabel(state)}</Text>
         </View>
         <Lists
@@ -276,9 +277,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
         {!t.ready ? (
           <Text style={s.muted}>Opening tasks…</Text>
         ) : !view.open.length && !view.completed.length ? (
-          <Text style={[s.muted, { textAlign: 'center', paddingVertical: 40 }]}>
-            No tasks yet. Add one above.
-          </Text>
+          <EmptyState id="tasks">Add your first task above. You can set a due date now or later.</EmptyState>
         ) : (
           <View style={s.panel}>
             {!view.open.length && <Text style={s.muted}>All tasks complete.</Text>}
@@ -842,7 +841,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: { fontWeight: '600', color: 'white', fontSize: 15 },
-  quiet: { padding: 8, minHeight: 40, minWidth: 40, alignItems: 'center', justifyContent: 'center' },
+  quiet: { padding: 8, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   quietText: { color: ACCENT, fontWeight: '600', fontSize: 15 },
   editorBar: { paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 1, borderColor: '#0000001a' },
 });

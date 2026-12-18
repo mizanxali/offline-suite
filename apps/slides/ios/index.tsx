@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { memo, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   Alert,
@@ -170,7 +171,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
   return (
     <ScrollView style={s.page} contentContainerStyle={{ padding: 14, gap: 12 }}>
       <View style={s.row}>
-        <Text style={s.title}>Slides</Text>
+        <Text accessibilityRole="header" style={s.title}>Slides</Text>
         <Text style={s.muted}>{syncLabel(state)}</Text>
       </View>
       <Pressable style={[s.panel, s.remoteCard]} onPress={() => setScreen({ kind: 'remote' })} accessibilityRole="button">
@@ -188,7 +189,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
         </Btn>
       </View>
       {!ready && <Text style={s.muted}>Loading…</Text>}
-      {ready && !decks.length && <Text style={s.muted}>No decks yet. Create one here or on your Mac.</Text>}
+      {ready && !decks.length && <EmptyState id="slides">Create a deck here or open one from your linked Mac.</EmptyState>}
       {decks.map((d) => (
         <Pressable
           key={d.id}
@@ -829,6 +830,8 @@ const s = StyleSheet.create({
   slideRow: { flexDirection: 'row', alignItems: 'center', padding: 10 },
   num: { color: p.muted, width: 18, textAlign: 'right' },
   button: {
+    justifyContent: 'center',
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -839,7 +842,16 @@ const s = StyleSheet.create({
     backgroundColor: ACCENT,
   },
   buttonText: { color: 'white', fontWeight: '600' },
-  quiet: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 10 },
+  quiet: {
+    justifyContent: 'center',
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+  },
   quietText: { color: ACCENT, fontWeight: '600' },
   deckTitle: { fontSize: 24, fontWeight: '700', color: p.ink, paddingVertical: 4 },
   input: {

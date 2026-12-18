@@ -264,3 +264,11 @@
 .sheets-table .sheets-muted {
   padding: 0 10px;
 }
+
+.sheets-table {
+  box-shadow: var(--panel-shadow);
+}
+
+.sheets-head button.primary {
+  background: #106d4b;
+}

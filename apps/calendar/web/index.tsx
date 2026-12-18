@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import {
   useEffect,
   useMemo,
@@ -45,7 +46,6 @@ import {
 import {
   addDays,
   addMonths,
-  dayName,
   formatDate,
   monthGrid,
   monthOf,
@@ -66,7 +66,7 @@ export default function CalendarApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="calendar">
-        <h1>Calendar</h1>
+        <AppTitle id="calendar" />
         <div className="cal-empty">
           <p>Your calendar lives in your personal workspace so your linked devices share it.</p>
           <p>
@@ -141,7 +141,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="calendar">
       <div className="cal-head">
-        <h1>Calendar</h1>
+        <AppTitle id="calendar" />
         <div className="cal-seg" role="group" aria-label="View">
           <button
             className={mode === 'day' ? 'active' : ''}
@@ -168,7 +168,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
           </button>
         </div>
         <h2 className="cal-title">
-          {mode === 'day' ? `${dayName(date)}, ${formatDate(date)}` : monthTitle(date)}
+          {mode === 'day' ? formatDate(date) : monthTitle(date)}
         </h2>
         <span className="cal-spacer" />
         <label className="cal-zone">

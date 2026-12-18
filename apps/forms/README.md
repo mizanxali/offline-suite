@@ -115,6 +115,12 @@ npm run typecheck
 
 - **Offline submission:** the Mac's sample survey appeared on the phone. The phone submitted it with Wi-Fi off and showed *Saved on this phone*. After reconnecting, then disconnecting and reconnecting again, the Mac had exactly one response with the right choices and text. Keyboard avoidance kept the text field above the keyboard.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the form list and sample survey.
+
+The app suite passed 15 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

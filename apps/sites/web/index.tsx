@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowDown,
@@ -63,7 +64,7 @@ export default function Sites({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="sites">
-        <h1>Sites</h1>
+        <AppTitle id="sites" />
         <div className="sites-empty">
           <p>
             Sites live in your personal workspace so your linked devices can edit and read them.
@@ -112,7 +113,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="sites">
       <div className="sites-head">
-        <h1>Sites</h1>
+        <AppTitle id="sites" />
         {any && (
           <select
             aria-label="Site"
@@ -140,7 +141,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
             )}
           </select>
         )}
-        <button onClick={() => void make(false)}>
+        <button className="primary" onClick={() => void make(false)}>
           <FilePlus size={16} /> New site
         </button>
         <button onClick={() => void make(true)}>
@@ -165,7 +166,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
       ) : reading ? (
         <SharedView key={key(reading)} w={w} personal={space} shared={reading} />
       ) : !current ? (
-        <div className="sites-none">
+        <div className="sites-none app-empty">
           <Globe size={42} strokeWidth={1.4} />
           <p>Create a site, or start from the sample wiki with linked pages and an image.</p>
           <p className="sites-muted">
@@ -593,7 +594,7 @@ function Reader({ w, model, state }: { w: Workspace; model: SiteModel; state: Si
         </div>
       )}
       {!shown ? (
-        <div className="sites-none">
+        <div className="sites-none app-empty">
           <Globe size={42} strokeWidth={1.4} />
           <p>
             {target

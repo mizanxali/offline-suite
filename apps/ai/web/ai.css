@@ -316,3 +316,7 @@
   display: flex;
   gap: 4px;
 }
+
+.ai-compose, .ai-answers {
+  box-shadow: var(--panel-shadow);
+}

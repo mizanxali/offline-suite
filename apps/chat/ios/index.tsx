@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -58,7 +59,7 @@ export default function ChatPhone({ workspace, onClose }: AppProps) {
   return (
     <View style={s.page}>
       <View style={[s.row, s.top]}>
-        <Text style={s.title}>Chat</Text>
+        <Text accessibilityRole="header" style={s.title}>Chat</Text>
         <Pressable accessibilityRole="button" style={s.button} onPress={() => setComposing(true)}>
           <MessageSquarePlus size={16} color="white" />
           <Text style={s.buttonText}>New chat</Text>
@@ -75,7 +76,7 @@ export default function ChatPhone({ workspace, onClose }: AppProps) {
         </Text>
       )}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 18 }}>
-        {store.conversations.length === 0 && <Text style={[s.muted, s.pad]}>No conversations yet.</Text>}
+        {store.conversations.length === 0 && <EmptyState id="chat">Start a new chat to send a message to a person or a group.</EmptyState>}
         {store.conversations.map((c) => {
           const unread = store.unread(c);
           const typing = typingLine(store, c);
@@ -455,6 +456,8 @@ const s = StyleSheet.create({
   panel: { backgroundColor: 'white', padding: 14, borderRadius: 16, gap: 6, borderColor: p.rule, borderWidth: 1 },
   code: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 12, color: p.ink },
   button: {
+    justifyContent: 'center',
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -465,7 +468,7 @@ const s = StyleSheet.create({
     backgroundColor: ACCENT,
   },
   buttonText: { color: 'white', fontWeight: '600' },
-  icon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   chip: { paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, borderWidth: 1, borderColor: p.rule, backgroundColor: 'white' },
   header: { paddingHorizontal: 8, paddingVertical: 6, borderBottomWidth: 1, borderColor: p.rule, backgroundColor: 'white' },
   conv: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },

@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -77,13 +78,10 @@ function Home({ w, space }: { w: Workspace; space: string }) {
   if (form) return <FormScreen w={w} space={space} form={form} forms={forms} back={() => setOpen(null)} />;
   return (
     <ScrollView style={s.page} contentContainerStyle={s.content}>
-      <Text style={s.title}>Forms</Text>
+      <Text accessibilityRole="header" style={s.title}>Forms</Text>
       <Text style={s.muted}>{syncLabel(state)}</Text>
       {forms.ready && !forms.forms.length && (
-        <View style={s.panel}>
-          <Text style={s.head}>No forms yet</Text>
-          <Text style={s.muted}>Create a form on your Mac. It appears here once the devices connect.</Text>
-        </View>
+        <EmptyState id="forms">Create a form on your Mac. It will appear here when your devices connect.</EmptyState>
       )}
       {forms.forms.map((f) => {
         const n = forms.countFor(f.id);
@@ -396,6 +394,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: { fontWeight: '600', color: 'white', fontSize: 15 },
-  quiet: { padding: 8, minHeight: 40, minWidth: 40, alignItems: 'center', justifyContent: 'center' },
+  quiet: { padding: 8, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   quietText: { color: ACCENT, fontWeight: '600', fontSize: 15 },
 });

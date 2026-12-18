@@ -158,6 +158,12 @@ npm run typecheck
 - **Android → Mac:** a new text file, and a PDF picked in Android's document picker, appeared on the Mac. The picker hands out `content://` URIs, so the copy goes through `pickedPaths`.
 - **Mac → Android:** a PDF uploaded on the Mac was listed as *Available from a connected device*. **Download** fetched it, **Open** showed it in Android's PDF viewer, and **Share** opened Android's chooser with the file.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the responsive file toolbar and drop area.
+
+The app suite passed 30 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

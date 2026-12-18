@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
@@ -38,7 +39,6 @@ import {
 import {
   addDays,
   addMonths,
-  dayName,
   formatDate,
   monthGrid,
   monthOf,
@@ -140,7 +140,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
 
   return (
     <ScrollView style={s.page} contentContainerStyle={s.content}>
-      <Text style={s.title}>Calendar</Text>
+      <Text accessibilityRole="header" style={s.title}>Calendar</Text>
       <Text style={s.muted}>{syncLabel(ws)}</Text>
       {cal.alerts.map((a) => (
         <View key={a.id} style={s.alert} accessibilityRole="alert">
@@ -188,7 +188,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
         </Pressable>
         <Text style={[s.head, { flex: 1 }]} numberOfLines={1}>
           {mode === 'day'
-            ? `${dayName(date).slice(0, 3)}, ${formatDate(date, false)}`
+            ? formatDate(date, false)
             : monthTitle(date)}
         </Text>
       </View>
@@ -240,7 +240,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
 
       <Text style={s.head}>Invitations</Text>
       {invites.length === 0 ? (
-        <Text style={s.muted}>Invitations from other people appear here.</Text>
+        <EmptyState id="calendar" compact>Invitations from other people will appear here.</EmptyState>
       ) : (
         invites.map((i) => (
           <Pressable
@@ -879,6 +879,8 @@ const s = StyleSheet.create({
     padding: 10,
   },
   button: {
+    justifyContent: 'center',
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

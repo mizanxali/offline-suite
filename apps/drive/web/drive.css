@@ -51,6 +51,7 @@
   color: #526765;
 }
 .drive-actions {
+  flex-wrap: wrap;
   margin-left: auto;
   display: flex;
   gap: 8px;
@@ -421,11 +422,26 @@
   }
 }
 @media (max-width: 720px) {
-  .drive-tr {
+  .drive-actions {
+    margin-left: 0;
+  }
+  .drive-actions button {
+    padding-inline: 9px;
+  }
+  .drive-tr, .with-details .drive-tr {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
   .drive-tr > :nth-child(3),
   .drive-tr > :nth-child(4) {
     display: none;
   }
+}
+
+.drive-drop-hint {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.drive-list {
+  box-shadow: var(--panel-shadow);
 }

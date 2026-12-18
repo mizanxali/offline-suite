@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
@@ -118,7 +119,7 @@ function Home({
       keyboardShouldPersistTaps="handled"
     >
       <View style={s.head}>
-        <Text style={s.title}>Meet</Text>
+        <Text accessibilityRole="header" style={s.title}>Meet</Text>
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
@@ -187,7 +188,7 @@ function Home({
       </View>
       <View style={s.card}>
         <Text style={s.h2}>Recent calls</Text>
-        {!log.length && <Text style={s.muted}>No calls yet. Calls stay on this device.</Text>}
+        {!log.length && <EmptyState id="meet" compact>No recent calls. Your call history stays on this device.</EmptyState>}
         {log.map((r) => {
           const missed = r.dir === 'in' && r.outcome !== 'completed';
           const Icon = r.dir === 'out' ? PhoneOutgoing : missed ? PhoneMissed : PhoneIncoming;
@@ -438,6 +439,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   button: {
+    justifyContent: 'center',
+    minHeight: 44,
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',

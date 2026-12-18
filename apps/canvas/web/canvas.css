@@ -128,7 +128,7 @@
 .cv-stage {
   position: relative;
   overflow: hidden;
-  height: max(420px, calc(100vh - 290px));
+  height: max(420px, calc(100dvh - 222px));
   border: 1px solid var(--cv-rule);
   border-radius: 16px;
   background-color: #fbfcfa;
@@ -246,4 +246,8 @@
     margin-left: 0;
     width: 100%;
   }
+}
+
+.canvas-app button.primary {
+  background: #ad421e;
 }

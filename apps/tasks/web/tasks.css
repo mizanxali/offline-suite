@@ -185,11 +185,13 @@
   flex: 1;
   min-width: 0;
   display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 2px;
   text-align: left;
 }
 .tasks-title {
+  overflow-wrap: anywhere;
   font-size: 15px;
   color: var(--tasks-ink);
 }
@@ -278,4 +280,18 @@
 .tasks-tools {
   border-top: 1px solid var(--tasks-rule);
   padding-top: 8px;
+}
+
+.tasks-add:focus-within,
+.tasks-newlist:focus-within {
+  box-shadow: 0 0 0 2px var(--tasks-accent);
+  border-radius: 12px;
+}
+@media (max-width: 540px) {
+  .tasks-add > input:first-of-type {
+    flex-basis: calc(100% - 38px);
+  }
+  .tasks-add button.primary {
+    margin-left: auto;
+  }
 }

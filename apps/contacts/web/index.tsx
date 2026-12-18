@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -57,7 +58,7 @@ export default function ContactsApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="contacts">
-        <h1>Contacts</h1>
+        <AppTitle id="contacts" />
         <div className="contacts-empty">
           <p>Contacts live in your personal workspace, which only your own linked devices hold.</p>
           <p>
@@ -111,8 +112,8 @@ function Address({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="contacts">
       <div className="contacts-head">
-        <h1>Contacts</h1>
-        <label className="contacts-search">
+        <AppTitle id="contacts" />
+        <label className="contacts-search app-search">
           <Search size={17} />
           <input
             type="search"
@@ -184,7 +185,7 @@ function Address({ w, space }: { w: Workspace; space: string }) {
           {!book.ready ? (
             <p className="contacts-muted">Opening contacts…</p>
           ) : !shown.length ? (
-            <div className="contacts-none">
+            <div className="contacts-none app-empty">
               <ContactRound size={40} strokeWidth={1.4} />
               <p>
                 {query
@@ -265,7 +266,7 @@ function Address({ w, space }: { w: Workspace; space: string }) {
               }}
             />
           ) : (
-            <div className="contacts-none">
+            <div className="contacts-none app-empty">
               <ContactRound size={48} strokeWidth={1.2} />
               <p>Select a contact, or add one with New contact.</p>
             </div>

@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -162,7 +163,7 @@ function Main({ w, ai }: { w: Workspace; ai: ReturnType<typeof useAI> }) {
   return (
     <KeyboardAvoidingView behavior="padding" style={s.page}>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <Text style={s.title}>AI</Text>
+        <Text accessibilityRole="header" style={s.title}>AI</Text>
         <WhereBadge where={ai.where} />
 
         <View style={s.panel}>
@@ -222,7 +223,10 @@ function Main({ w, ai }: { w: Workspace; ai: ReturnType<typeof useAI> }) {
               />
               {sources === null && <Text style={s.muted}>Loading…</Text>}
               {sources?.length === 0 && (
-                <Text style={s.muted}>No notes or documents yet. Write one in Keep or Docs, or paste text.</Text>
+                <EmptyState id="ai" compact>Choose Paste text, or write a note in Keep or a document in Docs.</EmptyState>
+              )}
+              {!!sources?.length && !visible.length && (
+                <Text style={s.muted} accessibilityLiveRegion="polite">No matching notes or documents.</Text>
               )}
               {visible.slice(0, 50).map((x) => (
                 <Pressable
@@ -459,8 +463,22 @@ const s = StyleSheet.create({
   },
   chipDone: { backgroundColor: '#e4f4ea', color: '#17683f' },
   chipFailed: { backgroundColor: '#fbe9e7', color: '#b3261e' },
-  button: { backgroundColor: AI, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center' },
+  button: {
+    justifyContent: 'center',
+    minHeight: 44,
+    backgroundColor: AI,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
   buttonText: { color: 'white', fontWeight: '600', fontSize: 16 },
-  quiet: { paddingVertical: 6, paddingHorizontal: 8 },
+  quiet: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+  },
   quietText: { color: AI, fontWeight: '600', fontSize: 15 },
 });

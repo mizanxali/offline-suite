@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
@@ -82,7 +83,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
   };
   return (
     <ScrollView style={s.page} contentContainerStyle={s.content}>
-      <Text style={s.title}>Sheets</Text>
+      <Text accessibilityRole="header" style={s.title}>Sheets</Text>
       <Text style={s.muted}>{syncLabel(state)}</Text>
       <View style={s.row}>
         <Btn text="New sheet" press={() => void create(false)}>
@@ -93,7 +94,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
       {!list.ready ? (
         <Text style={s.muted}>Opening sheets…</Text>
       ) : !list.sheets.length ? (
-        <Text style={s.muted}>Create a sheet, or start from the sample budget with a total and a chart.</Text>
+        <EmptyState id="sheets">Start a blank sheet or explore formulas and charts in the sample budget.</EmptyState>
       ) : (
         list.sheets.map((sheet) => (
           <Pressable
@@ -497,6 +498,8 @@ const s = StyleSheet.create({
   banner: { backgroundColor: '#fff4d6', padding: 10, borderRadius: 10 },
   bannerText: { color: '#5c4300', fontSize: 13 },
   button: {
+    justifyContent: 'center',
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

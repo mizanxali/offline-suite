@@ -139,6 +139,12 @@ npm run typecheck
 - **Calls:** audio calls connected in both directions. Mute on the phone showed *muted* on the Mac, hang-up from either side ended both, and both call logs recorded the calls. Video, camera switching and speaker routing are still to be checked.
 - **Found and fixed:** the first call from the phone asked for the microphone mid-ring and failed. The phone now asks for the microphone (and the camera for video) before ringing or answering.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the call controls and recent calls.
+
+The app suite passed 17 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

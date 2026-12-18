@@ -40,7 +40,8 @@
 }
 .mt-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -49,7 +50,7 @@
 }
 .mt-home {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 16px;
   align-items: start;
 }
@@ -139,6 +140,7 @@
   background: #2aa36b;
 }
 .mt-mine {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -317,4 +319,8 @@
 .mt-round:focus-visible {
   outline: 3px solid #7fd8cf;
   outline-offset: 2px;
+}
+
+.mt-card {
+  box-shadow: var(--panel-shadow);
 }

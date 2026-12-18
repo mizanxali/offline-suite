@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   CheckCheck,
@@ -36,7 +37,7 @@ export default function MailApp({ workspace, onClose }: AppProps) {
   if (!space)
     return (
       <div className="mail">
-        <h1>Mail</h1>
+        <AppTitle id="mail" />
         <div className="mail-empty">
           <p>Mail keeps your letters, drafts and outbox in your personal workspace, so your linked devices share them.</p>
           <p>
@@ -90,7 +91,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="mail">
       <div className="mail-head">
-        <h1>Mail</h1>
+        <AppTitle id="mail" />
         <button className="primary" onClick={async () => openDraft(await mail.newDraft())}>
           <PenSquare size={16} /> New letter
         </button>
@@ -144,7 +145,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
           ) : sel?.kind === 'draft' && mail.gone === sel.doc ? (
             <p className="mail-muted">This draft was discarded on another device.</p>
           ) : (
-            <div className="mail-none">
+            <div className="mail-none app-empty">
               <MailIcon size={42} strokeWidth={1.4} />
               <p>Choose a letter, or write a new one. Letters wait in the outbox until the other person is in reach, then go once.</p>
             </div>

@@ -379,3 +379,7 @@ h2.sites-title:hover {
 .sites-me code {
   font-size: 12px;
 }
+
+.sites-head button.primary {
+  background: #435bae;
+}

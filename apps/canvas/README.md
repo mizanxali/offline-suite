@@ -137,6 +137,12 @@ npm run typecheck
 
 - **Live:** red strokes drawn on the phone appeared on the Mac, and a blue stroke dragged on the Mac appeared on the phone.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the board toolbar and drawing area.
+
+The app suite passed 18 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

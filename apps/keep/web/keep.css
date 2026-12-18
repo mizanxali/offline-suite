@@ -310,3 +310,7 @@
   color: #8a9a97;
   padding: 60px 0;
 }
+
+.keep-card {
+  box-shadow: var(--panel-shadow);
+}

@@ -149,6 +149,12 @@ npm run typecheck
 - **Mac → Android:** a photo imported on the Mac showed on the phone. **Download original** fetched it, and **Share** opened the chooser with the image.
 - **Camera:** **Take photo** asked for the camera and opened the capture screen. No photo was taken.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the gallery and album controls.
+
+The app suite passed 24 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

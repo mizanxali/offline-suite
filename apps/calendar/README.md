@@ -168,6 +168,12 @@ npm run typecheck
 - **Sync:** an event created on the phone reached the Mac with its reminder line. Its start came from Android's time dialog (**Pick Starts**) and its end was typed. Moving it an hour on the Mac (arrow keys) moved it on the phone, and the day view's nested scroll worked.
 - **Seen on both platforms:** the day heading repeats the weekday (*Fri, Fri 18 Dec* on the phone, *Friday, Fri 18 Dec 2026* on the Mac).
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered Day and Month views.
+
+The app suite passed 23 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChevronLeft, PenSquare, Reply, RotateCw, Send, Trash2, X } from 'lucide-react-native';
@@ -134,7 +135,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
   return (
     <ScrollView style={s.page} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       <View style={s.row}>
-        <Text style={s.title}>Mail</Text>
+        <Text accessibilityRole="header" style={s.title}>Mail</Text>
         <View style={{ flex: 1 }} />
         <Btn text="New letter" primary press={async () => openDraft(await mail.newDraft())}>
           <PenSquare size={16} color="white" />
@@ -162,7 +163,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
         f.inbox.length ? (
           f.inbox.map((t) => <ThreadRow key={t.id} t={t} open={() => setScreen({ kind: 'thread', id: t.id })} />)
         ) : (
-          <Text style={s.muted}>No letters yet. Share your address (below) so people can write to you.</Text>
+          <EmptyState id="mail">Share your address below so people can write to you.</EmptyState>
         )
       ) : folder === 'drafts' ? (
         f.drafts.length ? (
@@ -583,6 +584,8 @@ const s = StyleSheet.create({
   panel: { backgroundColor: 'white', borderColor: p.rule, borderWidth: 1, borderRadius: 12, padding: 12, gap: 6 },
   banner: { backgroundColor: '#fbeceb', borderColor: '#e8b4b3', borderWidth: 1, borderRadius: 10, padding: 10, gap: 2 },
   button: {
+    justifyContent: 'center',
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
@@ -594,7 +597,13 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     backgroundColor: 'white',
   },
-  primary: { backgroundColor: RED, borderColor: RED },
+  primary: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    backgroundColor: RED,
+    borderColor: RED,
+  },
   buttonText: { color: p.ink, fontWeight: '600' },
   tab: { borderWidth: 1, borderColor: p.rule, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: 'white' },
   tabOn: { backgroundColor: RED, borderColor: RED },

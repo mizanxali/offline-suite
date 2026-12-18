@@ -101,6 +101,12 @@ npm run typecheck
 - **Sync:** text typed on the phone reached the Mac, and emoji, including a joined family emoji, arrived intact.
 - **Offline merge:** with the phone's Wi-Fi off, the Mac inserted at the start and the phone typed at the end twice. After reconnecting, both devices held identical text with all three edits. The phone's caret stayed in place after the remote insert.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the document list and writing surface.
+
+The app suite passed 28 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

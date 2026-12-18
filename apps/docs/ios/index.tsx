@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -49,7 +50,7 @@ export default function Docs({ workspace, onClose }: AppProps) {
   if (!space)
     return (
       <View style={s.page}>
-        <Text style={s.title}>Docs</Text>
+        <Text accessibilityRole="header" style={s.title}>Docs</Text>
         <Text style={s.body}>
           Documents live in your workspace. Link this {deviceNoun} to your Mac from Devices first.
         </Text>
@@ -69,7 +70,7 @@ function Library({ w, space }: { w: Workspace; space: string }) {
   return (
     <ScrollView contentContainerStyle={s.page}>
       <View style={s.row}>
-        <Text style={s.title}>Docs</Text>
+        <Text accessibilityRole="header" style={s.title}>Docs</Text>
         <Button
           text="New"
           primary
@@ -80,7 +81,7 @@ function Library({ w, space }: { w: Workspace; space: string }) {
         />
       </View>
       {docs === null && <Text style={s.body}>Loading…</Text>}
-      {docs?.length === 0 && <Text style={s.body}>No documents yet.</Text>}
+      {docs?.length === 0 && <EmptyState id="docs">Create a document to start writing. Changes save as you type.</EmptyState>}
       {docs?.map((d) => (
         <Pressable
           key={d.id}
@@ -211,6 +212,9 @@ const s = StyleSheet.create({
   },
   itemText: { fontSize: 16, color: p.ink, fontWeight: '500' },
   button: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 10,

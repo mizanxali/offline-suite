@@ -1,3 +1,4 @@
+import { icons } from '@suite/ui/web';
 import {
   lazy,
   Suspense,
@@ -11,23 +12,7 @@ import {
 import { createRoot } from 'react-dom/client';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  StickyNote,
-  CircleCheckBig,
-  MessagesSquare,
-  Contact,
-  CalendarDays,
-  ClipboardList,
-  FileText,
-  Folder,
-  Images,
-  Sheet,
-  Presentation,
-  PenTool,
-  Mail,
-  PanelsTopLeft,
-  Map as MapIcon,
   Video,
-  Sparkles,
   Search,
   ArrowUpRight,
   Smartphone,
@@ -60,25 +45,6 @@ const desktop = import.meta.env.MODE === 'macos';
 import './style.css';
 
 const Scanner = lazy(() => import('./Scanner'));
-const icons = {
-  keep: StickyNote,
-  tasks: CircleCheckBig,
-  chat: MessagesSquare,
-  contacts: Contact,
-  calendar: CalendarDays,
-  forms: ClipboardList,
-  docs: FileText,
-  drive: Folder,
-  photos: Images,
-  sheets: Sheet,
-  slides: Presentation,
-  canvas: PenTool,
-  mail: Mail,
-  sites: PanelsTopLeft,
-  maps: MapIcon,
-  meet: Video,
-  ai: Sparkles,
-};
 const entries = import.meta.glob<{ default: ComponentType<AppProps> }>(
   '../../apps/*/web/index.tsx',
 );
@@ -302,7 +268,15 @@ function Devices({ runtime }: { runtime: Runtime }) {
   );
 }
 /** An incoming call while Meet is closed. Meet takes the held ring from the inbox when it opens. */
-function IncomingCall({ ring, answer, ignore }: { ring: IncomingRing; answer: () => void; ignore: () => void }) {
+function IncomingCall({
+  ring,
+  answer,
+  ignore,
+}: {
+  ring: IncomingRing;
+  answer: () => void;
+  ignore: () => void;
+}) {
   useEffect(() => {
     const tone = new Tone('ring');
     return () => tone.stop();
@@ -332,6 +306,16 @@ function Shell({ runtime }: { runtime: Runtime }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   // Hand-offs to an app that is closed, such as Keep's "Send to AI": hold the payload and open it.
+  const lastApp = useRef<AppId | null>(null);
+  useEffect(() => {
+    if (selected) {
+      lastApp.current = selected;
+      window.scrollTo(0, 0);
+    } else if (lastApp.current) {
+      const tile = document.querySelector<HTMLButtonElement>(`[data-app="${lastApp.current}"]`);
+      (tile ?? document.querySelector<HTMLInputElement>('.search input'))?.focus();
+    }
+  }, [selected]);
   const current = useRef(selected);
   current.current = selected;
   useEffect(
@@ -375,12 +359,18 @@ function Shell({ runtime }: { runtime: Runtime }) {
     <>
       <header>
         <div className="bar">
-          <button className="brand" onClick={() => setSelected(null)}>
-            <span>
-              <Layers size={23} />
-            </span>
-            Offline Suite
-          </button>
+          {selected ? (
+            <button className="back-home" onClick={() => setSelected(null)}>
+              <ArrowLeft size={17} /> All apps
+            </button>
+          ) : (
+            <button className="brand" onClick={() => setSelected(null)}>
+              <span>
+                <Layers size={23} />
+              </span>
+              Offline Suite
+            </button>
+          )}
           <button onClick={manage} className="connection">
             <i className={active ? 'live' : ''} />
             {active ? active + ' connected' : 'Local only'}
@@ -389,7 +379,7 @@ function Shell({ runtime }: { runtime: Runtime }) {
           </button>
         </div>
       </header>
-      <main>
+      <main className={selected ? 'app-content' : 'home-content'}>
         {incoming.ring && (
           <IncomingCall
             ring={incoming.ring}
@@ -399,11 +389,7 @@ function Shell({ runtime }: { runtime: Runtime }) {
         )}
         {!open && alert}
         {selected && app ? (
-          <section className="module">
-            <button onClick={() => setSelected(null)}>
-              <ArrowLeft size={16} />
-              All apps
-            </button>
+          <section className="module" style={{ '--app-color': app[3] } as CSSProperties}>
             {Module ? (
               <Suspense fallback={<p>Opening…</p>}>
                 <Module workspace={w} appId={selected} onClose={() => setSelected(null)} />
@@ -427,6 +413,16 @@ function Shell({ runtime }: { runtime: Runtime }) {
                   type="search"
                   placeholder="Find an app"
                   value={filter}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === 'Enter' && filter.trim()) {
+                      const match = results.find(
+                        ([, name]) => name.toLowerCase() === filter.trim().toLowerCase(),
+                      );
+                      const target = match ?? (results.length === 1 ? results[0] : undefined);
+                      if (target) setSelected(target[0]);
+                    }
+                  }}
                   onChange={(e) => setFilter(e.target.value)}
                 />
               </label>
@@ -435,8 +431,8 @@ function Shell({ runtime }: { runtime: Runtime }) {
               <section>
                 <div className="sectionTitle">
                   <h2>Apps</h2>
-                  <small>
-                    {modules.size} of {apps.length} installed
+                  <small role="status">
+                    {filter.trim() ? `${results.length} found` : `${modules.size} installed`}
                   </small>
                 </div>
                 <div className="grid">
@@ -446,11 +442,12 @@ function Shell({ runtime }: { runtime: Runtime }) {
                       <button
                         key={id}
                         className="tile"
+                        data-app={id}
                         title={description}
                         style={{ '--accent': color } as CSSProperties}
                         onClick={() => setSelected(id)}
                       >
-                        <span>
+                        <span className="app-mark">
                           <Icon size={29} strokeWidth={1.8} />
                         </span>
                         {name}
@@ -480,7 +477,7 @@ function Shell({ runtime }: { runtime: Runtime }) {
                       ? 'Devices nearby'
                       : state.devices.length > 1
                         ? 'Reconnect your phone'
-                        : 'Connect your iPhone'}
+                        : 'Connect your phone'}
                   </h2>
                   <p>
                     {active

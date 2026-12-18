@@ -406,3 +406,16 @@
 .contacts-preview strong {
   color: #162e2e;
 }
+
+.contacts-side {
+  padding: 12px;
+  border-radius: 16px;
+  background: white;
+  box-shadow: var(--panel-shadow);
+}
+@media (max-width: 760px) {
+  .contacts-split:has(.contacts-editor) .contacts-side,
+  .contacts-main:has(> .contacts-none) {
+    display: none;
+  }
+}

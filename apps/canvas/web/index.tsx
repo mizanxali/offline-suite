@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import {
   memo,
   useCallback,
@@ -73,7 +74,7 @@ export default function CanvasApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="canvas-app">
-        <h1>Canvas</h1>
+        <AppTitle id="canvas" />
         <div className="cv-empty">
           <p>Boards live in your personal workspace so your linked devices can draw on them together.</p>
           <p>
@@ -110,7 +111,7 @@ function Boards({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="canvas-app">
       <div className="cv-head">
-        <h1>Canvas</h1>
+        <AppTitle id="canvas" />
         {boards.length > 0 && (
           <select
             aria-label="Board"
@@ -156,8 +157,9 @@ function Boards({ w, space }: { w: Workspace; space: string }) {
       ) : current ? (
         <BoardView key={current.id} w={w} space={space} board={current.id} />
       ) : (
-        <div className="cv-empty">
-          <p>No boards yet. A board is shared with your linked devices as you draw.</p>
+        <div className="cv-empty app-empty">
+          <Pencil size={36} />
+          <p>Start a board to sketch together on your linked devices.</p>
           <button className="primary" onClick={() => void add()}>
             <Plus size={16} /> New board
           </button>

@@ -131,6 +131,12 @@ npm run typecheck
 - **Sync:** tasks added on each device appeared on the other.
 - **Android picker:** **Pick due date** opened Android's date dialog. Choosing 20 Dec set *Sun 20 Dec* on the phone, and it reached the Mac's task list and the Mac Calendar's Sunday at once.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the task list, quick entry and details pane.
+
+The app suite passed 27 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

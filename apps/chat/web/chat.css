@@ -65,7 +65,7 @@
   margin-top: 16px;
   display: grid;
   grid-template-columns: minmax(240px, 320px) 1fr;
-  height: max(460px, calc(100vh - 260px));
+  height: max(460px, calc(100dvh - 182px));
   border: 1px solid var(--ch-rule);
   border-radius: 18px;
   background: white;
@@ -434,4 +434,8 @@
   color: var(--ch-muted);
   font-size: 13px;
   font-weight: 600;
+}
+
+.ch-body {
+  box-shadow: var(--panel-shadow);
 }

@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AppState,
@@ -916,7 +917,7 @@ function Lists({
             </Pressable>
           ))
         ) : (
-          <Text style={s.muted}>Touch and hold the map to drop a pin. Pins sync to your linked devices.</Text>
+          <EmptyState id="maps" compact>Touch and hold the map to drop a pin. Pins sync to your linked devices.</EmptyState>
         )
       ) : maps.routes.length ? (
         maps.routes.map((r) => (
@@ -1271,6 +1272,8 @@ const s = StyleSheet.create({
   tabText: { color: p.ink, fontWeight: '500', fontSize: 13 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   button: {
+    justifyContent: 'center',
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1280,7 +1283,16 @@ const s = StyleSheet.create({
     borderRadius: 12,
   },
   buttonText: { color: 'white', fontWeight: '600', fontSize: 15 },
-  quiet: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 12 },
+  quiet: {
+    justifyContent: 'center',
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
   quietText: { color: p.accent, fontWeight: '600', fontSize: 15 },
   dangerText: { color: '#b23a32', fontWeight: '600', fontSize: 15 },
   swatches: { flexDirection: 'row', gap: 10 },

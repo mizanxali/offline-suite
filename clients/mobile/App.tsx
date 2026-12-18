@@ -1,3 +1,4 @@
+import { icons } from '@suite/ui/mobile';
 import { useEffect, useState, useRef } from 'react';
 import {
   Alert,
@@ -11,31 +12,12 @@ import {
   AppState,
   Keyboard,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, CameraType } from 'react-native-camera-kit';
 import QRCode from 'react-native-qrcode-svg';
-import {
-  StickyNote,
-  CircleCheckBig,
-  MessagesSquare,
-  Contact,
-  CalendarDays,
-  ClipboardList,
-  FileText,
-  Folder,
-  Images,
-  Sheet,
-  Presentation,
-  PenTool,
-  Mail,
-  PanelsTopLeft,
-  Map,
-  Video,
-  Sparkles,
-  Layers,
-  Phone,
-} from 'lucide-react-native';
+import { Video, Layers, Search, ChevronLeft, X, Phone } from 'lucide-react-native';
 import { apps, type AppId } from '@suite/contracts';
 import { palette as p, short, usePad, useWorkspace } from '@suite/ui';
 import type { Workspace } from '@suite/workspace';
@@ -47,25 +29,6 @@ import { DialogHost, deviceNoun, requestCamera } from '@suite/ui/native';
 import { routeIntegration } from '../shared/handoffs';
 import { useIncomingRing, type IncomingRing } from '../shared/rings';
 
-const icons = {
-  keep: StickyNote,
-  tasks: CircleCheckBig,
-  chat: MessagesSquare,
-  contacts: Contact,
-  calendar: CalendarDays,
-  forms: ClipboardList,
-  docs: FileText,
-  drive: Folder,
-  photos: Images,
-  sheets: Sheet,
-  slides: Presentation,
-  canvas: PenTool,
-  mail: Mail,
-  sites: PanelsTopLeft,
-  maps: Map,
-  meet: Video,
-  ai: Sparkles,
-};
 function Button({
   text,
   press,
@@ -158,7 +121,8 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
       <View style={s.panel}>
         <Text style={s.head}>Connect over Wi-Fi</Text>
         <Text style={s.body}>
-          The Mac app finds this {deviceNoun} automatically. Keep both devices on the same Wi-Fi. For a browser, show a dial code first.
+          The Mac app finds this {deviceNoun} automatically. Keep both devices on the same Wi-Fi.
+          For a browser, show a dial code first.
         </Text>
         {dial ? (
           <>
@@ -252,12 +216,22 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
           ))}
         </View>
       )}
-      <Text style={s.body}>This {deviceNoun} · {short(state.address)}</Text>
+      <Text style={s.body}>
+        This {deviceNoun} · {short(state.address)}
+      </Text>
     </>
   );
 }
 /** An incoming call while Meet is closed. Meet takes the held ring from the inbox when it opens. */
-function IncomingCall({ ring, answer, ignore }: { ring: IncomingRing; answer: () => void; ignore: () => void }) {
+function IncomingCall({
+  ring,
+  answer,
+  ignore,
+}: {
+  ring: IncomingRing;
+  answer: () => void;
+  ignore: () => void;
+}) {
   const Icon = ring.video ? Video : Phone;
   return (
     <View style={s.incoming} accessibilityLiveRegion="assertive" accessibilityLabel="Incoming call">
@@ -282,6 +256,22 @@ function Home({ runtime }: { runtime: PhoneRuntime }) {
     state = useWorkspace(w);
   const [screen, go] = useState<AppId | 'devices' | 'home'>('home');
   const back = () => go('home');
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLowerCase();
+  const results = apps.filter(([, name, description]) =>
+    (name + ' ' + description).toLowerCase().includes(term),
+  );
+  const { width, fontScale } = useWindowDimensions();
+  const [gridWidth, setGridWidth] = useState(width - 36);
+  const gap = 10;
+  const minimumTile = 92 * Math.max(1, fontScale);
+  const columns = Math.max(2, Math.min(6, Math.floor((gridWidth + gap) / (minimumTile + gap))));
+  const tileWidth = Math.floor((gridWidth - (columns - 1) * gap) / columns);
+  const launch = (id: AppId) => {
+    Keyboard.dismiss();
+    setQuery('');
+    go(id);
+  };
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const sub = AppState.addEventListener('change', (v) => setForeground(v === 'active'));
@@ -312,18 +302,35 @@ function Home({ runtime }: { runtime: PhoneRuntime }) {
   );
   const selected = apps.find((a) => a[0] === screen);
   const Module = selected && modules[selected[0]];
+  const ActiveIcon = selected ? icons[selected[0]] : Layers;
   const connected = state.devices.some((d) => state.nearby.includes(d));
   return (
     <SafeAreaView style={s.page}>
-      <View style={[s.row, { paddingHorizontal: 18, paddingVertical: 9 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Layers color={p.accent} />
-          <Text style={s.head}>Offline Suite</Text>
-        </View>
-        <Button
-          text={screen === 'home' ? 'Devices' : 'Home'}
-          press={() => (screen === 'home' ? go('devices') : back())}
-        />
+      <View style={[s.row, s.navigation]}>
+        {screen === 'home' ? (
+          <>
+            <View style={s.brand}>
+              <Layers color={p.accent} />
+              <Text style={s.head}>Offline Suite</Text>
+            </View>
+            <Button text="Devices" press={() => go('devices')} />
+          </>
+        ) : (
+          <>
+            <Pressable
+              onPress={back}
+              accessibilityRole="button"
+              style={({ pressed }) => [s.back, pressed && { opacity: 0.6 }]}
+            >
+              <ChevronLeft color={p.accent} size={21} />
+              <Text style={s.backText}>Home</Text>
+            </Pressable>
+            <View style={s.brand}>
+              <Text style={s.status}>{connected ? 'Connected' : 'Local only'}</Text>
+              <ActiveIcon size={21} color={selected?.[3] ?? p.accent} />
+            </View>
+          </>
+        )}
       </View>
       {incoming.ring && screen !== 'meet' && (
         <IncomingCall ring={incoming.ring} answer={() => go('meet')} ignore={incoming.dismiss} />
@@ -345,16 +352,18 @@ function Home({ runtime }: { runtime: PhoneRuntime }) {
             <Text style={s.title}>
               {screen === 'home' ? 'Workspace' : screen === 'devices' ? 'Devices' : selected?.[1]}
             </Text>
-            <Text style={s.body}>{connected ? 'Connected to a linked device' : 'Local only'}</Text>
+            {screen === 'home' && (
+              <Text style={s.body}>
+                {connected ? 'Connected to a linked device' : 'Local only'}
+              </Text>
+            )}
             {screen === 'devices' ? (
               <Devices runtime={runtime} />
             ) : selected ? (
               <Text style={s.body}>{selected[2]}. This app is planned.</Text>
             ) : (
               <>
-                {state.space ? (
-                  <Pad w={w} key={state.space} space={state.space} />
-                ) : (
+                {!state.space && (
                   <View style={s.panel}>
                     <Text style={s.head}>Connect your Mac</Text>
                     <Text style={s.body}>
@@ -363,30 +372,67 @@ function Home({ runtime }: { runtime: PhoneRuntime }) {
                     <Button text="Link a device" press={() => go('devices')} />
                   </View>
                 )}
-                <View style={s.row}>
-                  <Text style={s.head}>Apps</Text>
-                  <Text style={s.body}>
-                    {Object.keys(modules).length} of {apps.length} installed
-                  </Text>
+                <View style={s.search}>
+                  <Search size={19} color={p.muted} />
+                  <TextInput
+                    style={s.searchInput}
+                    accessibilityLabel="Find apps"
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    placeholder="Find an app"
+                    placeholderTextColor={p.muted}
+                    value={query}
+                    onChangeText={setQuery}
+                    returnKeyType="search"
+                    onSubmitEditing={() => {
+                      const target =
+                        results.find(([, name]) => name.toLowerCase() === term) ??
+                        (results.length === 1 ? results[0] : undefined);
+                      if (target) launch(target[0]);
+                    }}
+                  />
+                  {!!query && (
+                    <Pressable
+                      accessibilityLabel="Clear search"
+                      accessibilityRole="button"
+                      style={s.clear}
+                      onPress={() => setQuery('')}
+                    >
+                      <X size={18} color={p.muted} />
+                    </Pressable>
+                  )}
                 </View>
-                <View style={s.grid}>
-                  {apps.map(([id, name, , color]) => {
+                {!results.length && (
+                  <Text accessibilityLiveRegion="polite" style={s.body}>
+                    No matching apps.
+                  </Text>
+                )}
+                <View
+                  style={[s.grid, { gap }]}
+                  onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}
+                >
+                  {results.map(([id, name, , color]) => {
                     const Icon = icons[id];
                     return (
                       <Pressable
                         accessibilityRole="button"
                         key={id}
-                        onPress={() => go(id)}
-                        style={({ pressed }) => [s.tile, { opacity: pressed ? 0.6 : 1 }]}
+                        onPress={() => launch(id)}
+                        style={({ pressed }) => [
+                          s.tile,
+                          { width: tileWidth },
+                          pressed && s.pressed,
+                        ]}
                       >
-                        <View style={[s.icon, { backgroundColor: color + '18' }]}>
-                          <Icon color={color} size={25} strokeWidth={1.8} />
+                        <View style={[s.icon, { backgroundColor: color }]}>
+                          <Icon color="white" size={25} strokeWidth={2} />
                         </View>
                         <Text style={s.label}>{name}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
+                {state.space && <Pad w={w} key={state.space} space={state.space} />}
               </>
             )}
           </ScrollView>
@@ -436,15 +482,40 @@ const s = StyleSheet.create({
   head: { fontWeight: '600', fontSize: 19, color: p.ink, letterSpacing: -0.5 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   body: { color: p.muted, fontSize: 15, lineHeight: 21 },
-  label: { fontWeight: '500', color: p.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  navigation: {
+    paddingHorizontal: 18,
+    paddingVertical: 6,
+    backgroundColor: 'white',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: p.rule,
+  },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  back: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginLeft: -6 },
+  backText: { color: p.accent, fontSize: 16, fontWeight: '600' },
+  status: { color: p.muted, fontSize: 13, flexShrink: 1 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 14,
+    gap: 8,
+    backgroundColor: 'white',
+    borderWidth: 1,
+    borderColor: p.rule,
+    borderRadius: 14,
+  },
+  searchInput: { flex: 1, minHeight: 46, color: p.ink, fontSize: 16 },
+  clear: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  label: { fontWeight: '600', color: p.ink, textAlign: 'center' },
+  pressed: { transform: [{ scale: 0.96 }], backgroundColor: '#edf2ef' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
   tile: {
     backgroundColor: 'white',
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    width: '31%',
-    height: 103,
+    minHeight: 98,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
     gap: 8,
     borderWidth: 1,
     borderColor: p.rule,

@@ -3,7 +3,7 @@
   --rule: #dbe3de;
   --ink: #162e2e;
   --muted: #526765;
-  --accent: #d05246;
+  --accent: #bc4136;
   --accent-soft: #fbe9e6;
   --task: #1966c6;
   margin-top: 20px;
@@ -436,4 +436,8 @@
 .cal-modal .cal-picker-host {
   margin: 0;
   width: min(460px, 100%);
+}
+
+.cal-panel {
+  box-shadow: var(--panel-shadow);
 }

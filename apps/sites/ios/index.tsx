@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AppState,
@@ -119,7 +120,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
     return <SiteScreen key={open} w={w} space={space} site={open} back={() => setOpen(null)} />;
   return (
     <ScrollView style={s.page} contentContainerStyle={s.content}>
-      <Text style={s.title}>Sites</Text>
+      <Text accessibilityRole="header" style={s.title}>Sites</Text>
       <Text style={s.muted}>{connection(ws).label}</Text>
       <View style={s.row}>
         <Btn
@@ -138,9 +139,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
       {!sites ? (
         <Text style={s.muted}>Opening sites…</Text>
       ) : !sites.length ? (
-        <Text style={s.muted}>
-          No sites yet. Publish one on the Mac, or start from the sample wiki.
-        </Text>
+        <EmptyState id="sites">Create a site or explore the sample wiki.</EmptyState>
       ) : (
         sites.map((x) => (
           <Pressable
@@ -859,6 +858,8 @@ const s = StyleSheet.create({
     gap: 6,
   },
   button: {
+    justifyContent: 'center',
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

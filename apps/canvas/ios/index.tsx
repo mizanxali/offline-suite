@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -162,7 +163,7 @@ function Boards({ w, space }: { w: Workspace; space: string }) {
     <View style={s.page}>
       <View style={s.top}>
         <View style={s.row}>
-          <Text style={s.title}>Canvas</Text>
+          <Text accessibilityRole="header" style={s.title}>Canvas</Text>
           <Text style={s.muted}>{syncLabel(state)}</Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -192,7 +193,7 @@ function Boards({ w, space }: { w: Workspace; space: string }) {
         <BoardView key={current.id} w={w} space={space} board={current.id} />
       ) : (
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.muted}>No boards yet. Sketch here and it appears on your Mac as you draw.</Text>
+          <EmptyState id="canvas" compact>Start a board to sketch together on your linked devices.</EmptyState>
           <Btn text="New board" press={() => void add()} />
         </View>
       )}
@@ -630,6 +631,9 @@ const s = StyleSheet.create({
   muted: { color: p.muted, fontSize: 14 },
   panel: { backgroundColor: 'white', padding: 14, borderRadius: 16, gap: 10, borderColor: p.rule, borderWidth: 1 },
   button: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     alignSelf: 'flex-start',
     paddingVertical: 9,
     paddingHorizontal: 16,
@@ -637,7 +641,7 @@ const s = StyleSheet.create({
     backgroundColor: p.accent,
   },
   buttonText: { color: 'white', fontWeight: '600' },
-  icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   active: { backgroundColor: '#c45028' },
   chip: {
     maxWidth: 180,

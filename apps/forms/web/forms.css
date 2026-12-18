@@ -354,3 +354,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+.forms-layout > aside {
+  padding: 14px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: var(--panel-shadow);
+  align-self: start;
+}

@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CircleAlert,
@@ -61,7 +62,7 @@ export default function AIApp({ workspace }: AppProps) {
   if (!ai.space)
     return (
       <div className="ai">
-        <h1>AI</h1>
+        <AppTitle id="ai" />
         <div className="ai-empty">
           <p>AI keeps requests and answers in your personal workspace so your linked devices share them.</p>
           <p>
@@ -165,7 +166,7 @@ function Main({ w, ai }: { w: Workspace; ai: ReturnType<typeof useAI> }) {
   return (
     <div className="ai">
       <div className="ai-head">
-        <h1>AI</h1>
+        <AppTitle id="ai" />
         <WhereBadge where={ai.where} />
       </div>
       <div className="ai-grid">
@@ -232,7 +233,7 @@ function Main({ w, ai }: { w: Workspace; ai: ReturnType<typeof useAI> }) {
             </div>
           ) : (
             <div className="ai-picker">
-              <label className="ai-search">
+              <label className="ai-search app-search">
                 <Search size={16} />
                 <input
                   type="search"
@@ -245,6 +246,9 @@ function Main({ w, ai }: { w: Workspace; ai: ReturnType<typeof useAI> }) {
                 {sources === null && <li className="ai-muted">Loading…</li>}
                 {sources?.length === 0 && (
                   <li className="ai-muted">No notes or documents yet. Write one in Keep or Docs, or paste text.</li>
+                )}
+                {!!sources?.length && !visible.length && (
+                  <li className="ai-muted" role="status">No matching notes or documents.</li>
                 )}
                 {visible.map((s) => (
                   <li key={s.id}>

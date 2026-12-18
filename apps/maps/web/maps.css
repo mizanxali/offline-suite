@@ -84,7 +84,7 @@
   display: grid;
   grid-template-columns: 300px 1fr;
   gap: 14px;
-  height: max(460px, calc(100vh - 250px));
+  height: max(460px, calc(100dvh - 188px));
 }
 .maps-side {
   overflow: auto;

@@ -104,6 +104,12 @@ npm run typecheck
 - **Sync:** notes made on each device appeared on the other within seconds, and the Mac's existing notes arrived when the phone joined.
 - **Offline merge:** with the phone's Wi-Fi off, the phone appended to a note's body while the Mac renamed the same note. About 4 s after Wi-Fi returned, both devices showed the new title and the edited body.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered search and the note composer.
+
+The app suite passed 16 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

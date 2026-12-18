@@ -1,6 +1,6 @@
 /* Offline Photos. Every rule is scoped under .photos so the shell is unaffected. */
 .photos {
-  --accent: #d44f67;
+  --accent: #bc3852;
   --ink: #162e2e;
   --muted: #526765;
   --rule: #dbe3de;
@@ -49,7 +49,7 @@
   color: white;
 }
 .photos .primary:hover {
-  background: #bd3f57;
+  background: #a32a43;
 }
 .photos .danger {
   color: #a12a2a;

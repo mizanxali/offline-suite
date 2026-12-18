@@ -154,6 +154,12 @@ The browser script covers two unlinked profiles, starting a chat by address, one
 - **Sync:** messages went both ways between the linked Mac and phone, with *Delivered* and then *Read*. These are one person's devices, not two people.
 - **Offline queue:** with the phone's Wi-Fi off, a Mac message showed *Waiting to send*. It arrived about 6 s after Wi-Fi returned.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the conversation list and thread pane.
+
+The app suite passed 20 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

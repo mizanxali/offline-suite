@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -238,7 +239,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
     <View style={s.page}>
       <View style={s.header}>
         <View style={{ flex: 1 }}>
-          <Text style={s.title}>Photos</Text>
+          <Text accessibilityRole="header" style={s.title}>Photos</Text>
           <Text style={s.muted}>{syncLabel(ws)}</Text>
         </View>
         <Btn
@@ -269,13 +270,15 @@ function Board({ w, space }: { w: Workspace; space: string }) {
           columnWrapperStyle={{ gap: 2 }}
           contentContainerStyle={{ gap: 2 }}
           ListEmptyComponent={
-            <Text style={[s.muted, { padding: 24 }]}>
+            <EmptyState id="photos">
               {view.kind === 'trash'
                 ? 'Trash is empty.'
                 : view.kind === 'album'
                   ? 'This album is empty. Open a photo to add it.'
-                  : 'Take a photo of your Mac, or import one from your library. It appears in the Mac gallery when your devices connect.'}
-            </Text>
+                  : view.kind === 'favorites'
+                    ? 'Tap the heart on a photo to save it here.'
+                    : 'Take a photo or import one from your library.'}
+            </EmptyState>
           }
           renderItem={({ item }) => (
             <Tile library={library} state={state} photo={item} size={tile} onOpen={() => setOpen(item.id)} />
@@ -576,6 +579,7 @@ const s = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   button: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -586,7 +590,14 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
   },
   buttonText: { color: 'white', fontWeight: '600', fontSize: 15 },
-  quiet: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  quiet: {
+    justifyContent: 'center',
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+  },
   quietText: { color: p.accent, fontWeight: '600', fontSize: 15 },
   chips: { flexGrow: 0, marginBottom: 8 },
   chip: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 99, borderWidth: 1, borderColor: p.rule, backgroundColor: 'white' },

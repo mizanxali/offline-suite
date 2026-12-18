@@ -1,3 +1,4 @@
+import { EmptyState } from '@suite/ui/mobile';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -13,7 +14,6 @@ import {
 } from 'react-native';
 import {
   ChevronLeft,
-  ContactRound,
   Inbox,
   Mail,
   Phone,
@@ -276,18 +276,15 @@ function Address({ w, space }: { w: Workspace; space: string }) {
         {!book.ready ? (
           <Text style={s.muted}>Opening contacts…</Text>
         ) : !shown.length ? (
-          <View style={{ alignItems: 'center', gap: 8, paddingVertical: 40 }}>
-            <ContactRound size={40} color={p.muted} strokeWidth={1.4} />
-            <Text style={s.muted}>
-              {query
-                ? 'No matching contacts.'
-                : view === 'trash'
-                  ? 'Trash is empty.'
-                  : view === 'starred'
-                    ? 'Starred contacts appear here.'
-                    : 'People you add appear here.'}
-            </Text>
-          </View>
+          <EmptyState id="contacts">
+            {query
+              ? 'No matching contacts.'
+              : view === 'trash'
+                ? 'Trash is empty.'
+                : view === 'starred'
+                  ? 'Starred contacts appear here.'
+                  : 'People you add appear here.'}
+          </EmptyState>
         ) : (
           <View style={s.panel}>
             {shown.map((c) => (

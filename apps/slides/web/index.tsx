@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import {
   memo,
   useCallback,
@@ -89,7 +90,7 @@ export default function SlidesApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="slides-app">
-        <h1>Slides</h1>
+        <AppTitle id="slides" />
         <div className="sl-empty">
           <p>Decks live in your personal workspace so your iPhone can edit them and act as a remote.</p>
           <p>
@@ -128,7 +129,7 @@ function Decks({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="slides-app">
       <div className="sl-head">
-        <h1>Slides</h1>
+        <AppTitle id="slides" />
         {decks.length > 0 && !remote && (
           <select aria-label="Deck" value={current?.id ?? ''} onChange={(e) => setPicked(e.target.value)}>
             {decks.map((d) => (
@@ -159,8 +160,9 @@ function Decks({ w, space }: { w: Workspace; space: string }) {
           }}
         />
       ) : ready ? (
-        <div className="sl-empty">
-          <p>No decks yet. Create one here, or on your iPhone, and it appears on both.</p>
+        <div className="sl-empty app-empty">
+          <PresentationIcon size={36} />
+          <p>Create your first deck. Present here or use your phone as a remote.</p>
           <button className="primary" onClick={() => void add()}>
             <Plus size={16} /> New deck
           </button>

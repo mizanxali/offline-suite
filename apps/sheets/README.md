@@ -196,6 +196,12 @@ npm run typecheck
 
 - **Sync:** a value typed in B1 on the phone reached the Mac, and the Mac's `=B1*2` in C1 showed its result on the phone. The grid scrolled sideways to column J.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the sheet selector and sample budget.
+
+The app suite passed 47 tests on the final run. The partition rollover test failed twice before passing. Both peers had the expected cells, but the old region document was still listed. Track cleanup timing separately. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

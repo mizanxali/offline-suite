@@ -1,3 +1,4 @@
+import { AppTitle } from '@suite/ui/web';
 import {
   useCallback,
   useEffect,
@@ -65,7 +66,7 @@ export default function KeepApp({ workspace, onClose }: AppProps) {
   if (!state.space)
     return (
       <div className="keep">
-        <h1>Keep</h1>
+        <AppTitle id="keep" />
         <div className="keep-empty">
           <p>Notes live in your personal workspace so your linked devices can share them.</p>
           <p>
@@ -136,8 +137,8 @@ function Board({ w, space }: { w: Workspace; space: string }) {
   return (
     <div className="keep">
       <div className="keep-head">
-        <h1>Keep</h1>
-        <label className="keep-search">
+        <AppTitle id="keep" />
+        <label className="keep-search app-search">
           <Search size={17} />
           <input
             type="search"
@@ -176,7 +177,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
       {!keep.ready ? (
         <p className="keep-muted">Opening notes…</p>
       ) : !shown.length ? (
-        <div className="keep-none">
+        <div className="keep-none app-empty">
           <Lightbulb size={42} strokeWidth={1.4} />
           <p>
             {query

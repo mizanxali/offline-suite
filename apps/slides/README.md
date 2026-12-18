@@ -179,6 +179,12 @@ npm run typecheck
 
 - **Sync:** a deck created and renamed on the phone, with a second slide, appeared on the Mac. A title and the sample image added on the Mac appeared on the phone, and the full-screen presentation drew both.
 
+### UI verification
+
+With `npm run dev` running, use `node tests/ui.mjs` from the repository root. The Chromium check passed with a fresh browser SDK profile at 320, 375, 768, 1024 and 1280 px. It checks the opening screen for horizontal overflow. The visual review covered the deck list and slide editor.
+
+The app suite passed 29 tests on the final run. Typecheck passed. The UI uses the existing Lucide packages. Verify the updated native screens on iPhone and Android and in the packaged Mac client before release.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.
