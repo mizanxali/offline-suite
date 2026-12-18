@@ -1,0 +1,249 @@
+/* Offline Canvas. Every rule is scoped under .canvas-app so the shell is unaffected. */
+.canvas-app {
+  margin-top: 20px;
+  --cv-accent: #c45028;
+  --cv-rule: #dbe3de;
+  --cv-muted: #526765;
+}
+.canvas-app h1 {
+  margin: 0;
+}
+.canvas-app .plain {
+  border-color: transparent;
+  background: transparent;
+  padding: 6px;
+}
+.canvas-app .plain:hover {
+  background: #0000000d;
+}
+.cv-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cv-head select {
+  max-width: 220px;
+  padding: 7px 10px;
+  border-radius: 10px;
+}
+.cv-head small {
+  color: var(--cv-muted);
+  margin-left: auto;
+}
+.cv-title {
+  min-width: 140px;
+  max-width: 280px;
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  background: transparent;
+}
+.cv-title:hover,
+.cv-title:focus {
+  border-color: var(--cv-rule);
+  background: white;
+}
+.cv-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cv-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cv-empty {
+  margin-top: 18px;
+  border: 1px dashed var(--cv-rule);
+  border-radius: 16px;
+  padding: 24px;
+  max-width: 640px;
+}
+.cv-muted {
+  color: var(--cv-muted);
+}
+.cv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 10px;
+}
+.cv-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--cv-rule);
+  border-radius: 12px;
+  background: white;
+}
+.canvas-app .tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #22322f;
+}
+.canvas-app .tool:hover:not(:disabled) {
+  background: #0000000d;
+}
+.canvas-app .tool.active {
+  background: var(--cv-accent);
+  color: white;
+}
+.canvas-app .tool:disabled {
+  opacity: 0.4;
+}
+.cv-pct {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  min-width: 52px !important;
+}
+.canvas-app .swatch {
+  width: 24px;
+  height: 24px;
+  margin: 0 3px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #0003;
+}
+.canvas-app .swatch.active {
+  outline: 2px solid var(--cv-accent);
+  outline-offset: 2px;
+}
+.cv-dot {
+  display: block;
+  border-radius: 50%;
+  background: currentColor;
+}
+.cv-stage {
+  position: relative;
+  overflow: hidden;
+  height: max(420px, calc(100vh - 290px));
+  border: 1px solid var(--cv-rule);
+  border-radius: 16px;
+  background-color: #fbfcfa;
+  background-image: radial-gradient(circle, #cdd6d1 1px, transparent 1.2px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cv-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.cv-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  pointer-events: none;
+}
+.cv-live {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: #ffffffe6;
+  border: 1px solid var(--cv-rule);
+  font-size: 13px;
+  pointer-events: none;
+}
+.cv-live span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #188955;
+}
+.cv-notes {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.cv-note {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px #0002, 0 6px 16px #0000001a;
+  pointer-events: auto;
+}
+.cv-notes.passive .cv-note {
+  pointer-events: none;
+}
+.cv-note.selected {
+  outline: 2px solid var(--cv-accent);
+  outline-offset: 2px;
+}
+.cv-note-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  cursor: grab;
+  flex: none;
+}
+.cv-note-color {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #0003;
+}
+.cv-note-delete {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+.cv-note-delete:hover {
+  background: #0000001a;
+}
+.cv-note textarea {
+  flex: 1;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: 16px/1.35 inherit;
+  font-family: inherit;
+  padding: 0 12px 12px;
+}
+.cv-note-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+}
+@media (max-width: 740px) {
+  .cv-head small {
+    margin-left: 0;
+    width: 100%;
+  }
+}
