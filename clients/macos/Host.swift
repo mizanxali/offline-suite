@@ -414,6 +414,8 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     configuration.preferences.isElementFullscreenEnabled = true
     // The AI worker runs in the page and answers phone requests while the window is closed.
     configuration.preferences.inactiveSchedulingPolicy = .none
+    // Meet plays the other side's audio and video as soon as a call connects.
+    configuration.mediaTypesRequiringUserActionForPlayback = []
     web = WKWebView(frame: .zero, configuration: configuration)
     web.navigationDelegate = self
     web.uiDelegate = self
@@ -499,6 +501,17 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     download.delegate = downloads
   }
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) { view.reload() }
+  // Meet's calls (apps/meet): the bundled page may use the camera and microphone
+  // without a second WebKit prompt. macOS still asks once per app (TCC), using
+  // the usage strings in Info.plist, and the page releases both when a call ends.
+  func webView(
+    _ view: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+    initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+    decisionHandler: @escaping (WKPermissionDecision) -> Void
+  ) {
+    let bundled = origin.protocol == "suite" && origin.host == "app" && frame.isMainFrame
+    decisionHandler(bundled ? .grant : .deny)
+  }
   func webView(
     _ view: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void
@@ -529,10 +542,11 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
       let names = Set(files.map(\.lastPathComponent))
       let contents = files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
       if page["tiles"] as? Int == 17, page["fullscreen"] as? Bool == true,
+        page["media"] as? Bool == true, page["rtc"] as? Bool == true,
         names == ["smoke check.txt", "smoke check 2.txt"], contents == [expected, expected]
       {
         print(
-          "PASS native workspace, SDK save, QR, 17 launcher entries, element full screen and blob downloads without overwrite"
+          "PASS native workspace, SDK save, QR, 17 launcher entries, element full screen, blob downloads without overwrite, media capture API and a WebRTC loopback without ICE servers"
         )
         NSApp.terminate(nil)
       } else {
@@ -571,7 +585,20 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
           document.body.append(a); a.click(); a.remove();
           await new Promise(resolve=>setTimeout(resolve,300));
         }
-        return { tiles: document.querySelectorAll('.tile').length, fullscreen: document.fullscreenEnabled };
+        // Meet: the bundled page is a secure context with capture available (not
+        // called, so no permission prompt), and WebRTC connects under the page's
+        // CSP with host candidates only.
+        const media = isSecureContext && !!navigator.mediaDevices?.getUserMedia;
+        const a=new RTCPeerConnection({iceServers:[]}), b=new RTCPeerConnection({iceServers:[]});
+        a.onicecandidate=e=>e.candidate&&b.addIceCandidate(e.candidate);
+        b.onicecandidate=e=>e.candidate&&a.addIceCandidate(e.candidate);
+        const channel=a.createDataChannel('smoke');
+        a.addTransceiver('audio',{direction:'sendrecv'}); a.addTransceiver('video',{direction:'sendrecv'});
+        await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription);
+        await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription);
+        const rtc=await new Promise(resolve=>{ channel.onopen=()=>resolve(true); setTimeout(()=>resolve(false),8000) });
+        a.close(); b.close();
+        return { tiles: document.querySelectorAll('.tile').length, fullscreen: document.fullscreenEnabled, media, rtc };
       """, arguments: ["expected": expected], in: nil, in: .page
     ) { result in
       if case .success(let value as [String: Any]) = result {

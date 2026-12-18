@@ -2,6 +2,7 @@ import UIKit
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
+import WebRTC
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -14,6 +15,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    // Meet's calls (apps/meet) use react-native-webrtc. WebRTC's default audio
+    // session (voice chat mode) plays through the earpiece; video chat mode with
+    // speaker as default suits video calls held at arm's length, and Bluetooth
+    // headsets still take over. Echo cancellation stays on in both modes.
+    let audio = RTCAudioSessionConfiguration.webRTC()
+    audio.mode = AVAudioSession.Mode.videoChat.rawValue
+    audio.categoryOptions = [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
+    RTCAudioSessionConfiguration.setWebRTC(audio)
+
     let delegate = ReactNativeDelegate()
     let factory = RCTReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()

@@ -22,7 +22,8 @@
     "react-native-permissions": "^5.7.1",
     "react-native-qrcode-svg": "^6.3.59",
     "react-native-safe-area-context": "5.6.2",
-    "react-native-svg": "^15.16.2"
+    "react-native-svg": "^15.16.2",
+    "react-native-webrtc": "^155.0.2"
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",

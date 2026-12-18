@@ -40,7 +40,9 @@
 		<string>_offlineprotocol._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan a one-time code to link this iPhone to your workspace.</string>
+	<string>Scan a one-time code to link this iPhone to your workspace, and show your camera in Meet video calls.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Let the other person hear you in a Meet call.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>This app uses local network to discover and communicate with nearby devices</string>
 	<key>RCTNewArchEnabled</key>
@@ -62,6 +64,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
