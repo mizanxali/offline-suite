@@ -1,6 +1,6 @@
 # Offline Suite app sessions
 
-Read the assigned [app brief](README.md#app-briefs), the cross-app contracts in README.md and [DEVELOPMENT.md](DEVELOPMENT.md) before building. Start with the first demo in the brief.
+Read the app's own README, the [cross-app interfaces](README.md#how-the-apps-work-together) and [sync rules](README.md#sync-rules) in README.md, and [DEVELOPMENT.md](DEVELOPMENT.md) before changing an app.
 
 ## Working in parallel
 

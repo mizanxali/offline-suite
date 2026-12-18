@@ -1,10 +1,10 @@
-# Working on Offline Suite
+# Developer guide
 
-Start each session in this directory. The [app briefs](README.md#app-briefs) define the first demo for each module. The root owns dependencies, client configuration and the SDK lifecycle.
+How to build and run the clients, add an app, and use the shared workspace API. For what the suite is and how the apps fit together, start with the [README](README.md). Each app's own README describes its data model and tests. The repository root owns dependencies, client configuration and the SDK lifecycle.
 
 ## Native macOS
 
-Open [Offline Suite.app](clients/macos/build/Offline%20Suite.app) in Finder or run `npm run mac` from the project root. The Apple Silicon development build is signed locally. It runs with its own Python interpreter, SDK and UI assets. No Vite, Metro, web server or external Python installation is needed to **run** the Mac app.
+Build the app with `npm run mac:build` (see below), then open `clients/macos/build/Offline Suite.app` in Finder or run `npm run mac` from the project root. The Apple Silicon development build is signed locally with an ad hoc signature. It runs with its own Python interpreter, SDK and UI assets. No Vite, Metro, web server or external Python installation is needed to **run** the Mac app.
 
 1. Open the Mac app and the iPhone app on the same Wi-Fi. Grant Local Network access on both and keep the iPhone app open. The Mac uses Bonjour and TCP. The browser dial code is unnecessary here.
 2. On Mac, press **⌘D** or click **Devices**. Look for your phone under **Nearby devices**. Use the refresh button if you changed networks.
@@ -28,7 +28,7 @@ To build from source, use Xcode with the macOS toolchain, Rust, Cargo, uv, npm a
 
 ## Run the clients
 
-This checkout uses npm workspaces and the adjacent Offline Protocol SDK. Use a recent Node version with npm 11. The local setup has dependencies installed. For a fresh checkout, keep the two repositories side by side and run `npm ci --ignore-scripts` from this directory. The flag avoids running the sibling SDK package's prepare hook.
+The repository uses npm workspaces and the adjacent Offline Protocol SDK. Use a recent Node version with npm 11. Keep the two repositories side by side and run `npm ci --ignore-scripts` from this directory. The flag avoids running the sibling SDK package's prepare hook.
 
 All three clients use the SDK sources from the sibling checkout, including unreleased APIs. The web client also needs `bindings/web/pkg/offline_protocol_web_bg.wasm` and its generated JS. iOS needs the generated Swift bridge and `bindings/react-native/ios/libs/offline_protocol_uniffi.xcframework`. If missing or out of sync, use the SDK's [build instructions](../offline-protocol-sdk/README.md#building-the-sdk) to generate matching artifacts. The installed npm version string alone does not identify the local SDK revision.
 
@@ -47,7 +47,7 @@ All three clients use the SDK sources from the sibling checkout, including unrel
 
 **iPhone native modules.** Besides the SDK, the iPhone client links `react-native-camera-kit`, `react-native-fs`, `react-native-permissions`, `react-native-svg`, `@notifee/react-native` 9.1.8 (local notifications) and `@react-native-community/datetimepicker` 9.3.1 (Tasks' and Calendar's compact date and time pickers). Both build with React Native 0.82.1 and the New Architecture: the picker is a Fabric component and Notifee runs through the legacy-module interop layer.
 
-Five more modules (integration session E) are TurboModules with codegen specs. All of them work offline and make no network calls:
+Five more modules are TurboModules with codegen specs. All of them work offline and make no network calls:
 
 | Package | Version | Used by | What it does |
 | --- | --- | --- | --- |
@@ -59,14 +59,14 @@ Five more modules (integration session E) are TurboModules with codegen specs. A
 
 `@react-native-camera-roll/camera-roll` was tried and dropped: its save resolves by re-reading the new asset, which fails under add-only access. Photos saves to the camera roll through the share sheet's **Save Image** instead.
 
-**iPhone permissions (Info.plist).** `NSCameraUsageDescription` covers link codes, Photos and Meet video. `NSPhotoLibraryUsageDescription` (library import), `NSPhotoLibraryAddUsageDescription` (Save Image from the share sheet) and `NSLocationWhenInUseUsageDescription` (Maps) were added. Only the camera goes through `react-native-permissions` (`setup_permissions(['Camera'])` in the Podfile). Location asks through the geolocation module the first time live location starts. Install native packages with `npm install --ignore-scripts -w clients/ios <pkg>`, then run `npm run ios:pods` and rebuild the app. `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` put the app's `Documents` folder (Drive Import, Slides Import) in the Files app under On My iPhone.
+**iPhone permissions (Info.plist).** `NSCameraUsageDescription` covers link codes, Photos and Meet video. `NSMicrophoneUsageDescription` covers Meet. `NSPhotoLibraryUsageDescription` (library import), `NSPhotoLibraryAddUsageDescription` (Save Image from the share sheet) and `NSLocationWhenInUseUsageDescription` (Maps) cover the rest. Only the camera goes through `react-native-permissions` (`setup_permissions(['Camera'])` in the Podfile). Location asks through the geolocation module the first time live location starts. Install native packages with `npm install --ignore-scripts -w clients/ios <pkg>`, then run `npm run ios:pods` and rebuild the app. `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` put the app's `Documents` folder (Drive Import, Slides Import) in the Files app under On My iPhone.
 
 **Mac host.** `<a download>` on blob and data URLs saves to `~/Downloads`, whether or not the anchor is in the document (Mail's **Open** clicks a detached one). An existing name gets a number (`report 2.pdf`), and nothing is overwritten. The Downloads stack bounces when a download finishes. macOS may ask once for access to Downloads. Element full screen (`requestFullscreen`) is enabled for Slides' audience view.
 
 - **Frames.** The page's CSP is `frame-src blob:`, and the host allows a navigation only when it goes into a subframe, starts from the app page and targets a blob the page made (`blob:suite://app/…`). That is Drive's PDF preview, which WebKit's built-in PDF view draws (checked by `mac:smoke` from a snapshot). Every other navigation, including frames of `suite://` pages, stays blocked.
-- **Location.** WKWebView on macOS has no public API to grant `navigator.geolocation`, so the host serves it from Core Location. A user script replaces the page's `navigator.geolocation` with `watchPosition`, `clearWatch` and `getCurrentPosition` that call the bridge methods `locationStart` and `locationStop`, and positions arrive as `suite-location` events. Errors use the standard codes (1 denied, 2 unavailable). macOS asks once with `NSLocationWhenInUseUsageDescription` (and `NSLocationUsageDescription`) from the Mac Info.plist. Updates run only while the page has a watcher. The smoke test checks the bridge without asking for permission. A real position on the Mac has not been checked.
+- **Location.** WKWebView on macOS has no public API to grant `navigator.geolocation`, so the host serves it from Core Location. A user script replaces the page's `navigator.geolocation` with `watchPosition`, `clearWatch` and `getCurrentPosition` that call the bridge methods `locationStart` and `locationStop`, and positions arrive as `suite-location` events. Errors use the standard codes (1 denied, 2 unavailable). macOS asks once with `NSLocationWhenInUseUsageDescription` (and `NSLocationUsageDescription`) from the Mac Info.plist. Updates run only while the page has a watcher. The smoke test checks the bridge without asking for permission. A real position on the Mac is still to be checked on hardware.
 
-Run `npx playwright install chromium` once if the browser binary is missing. Reserve the production build and iOS builds for one integration session at a time. The iOS host adapts the sibling SDK's React Native example, including its Swift scene setup and CocoaPods compatibility fix. Use Xcode with the iOS SDK and CocoaPods installed. Open `clients/ios/ios/OfflineSuite.xcworkspace` for native builds. On a physical iPhone choose a valid signing team and unique bundle identifier. Use Release to run without Metro.
+Run `npx playwright install chromium` once if the browser binary is missing. Run one production build or iOS build at a time in a checkout, because they share output folders. The iOS host adapts the sibling SDK's React Native example, including its Swift scene setup and CocoaPods compatibility fix. Use Xcode with the iOS SDK and CocoaPods installed. Open `clients/ios/ios/OfflineSuite.xcworkspace` for native builds. On a physical iPhone choose a valid signing team and unique bundle identifier. Use Release to run without Metro.
 
 ## Add an app without editing the shell
 
@@ -76,7 +76,7 @@ Use a single slug from the [registry](packages/contracts/index.ts), for example 
 - `ios/index.tsx` default exports the React Native screen. The next iOS registry generation picks it up.
 - `shared/` contains model code and tests that both screens can use. Keep platform imports in the platform directories.
 - `tests/` contains app scenarios. Run TypeScript tests with `npx tsx --test apps/keep/tests/*.test.ts`.
-- `README.md` records scope, dependencies, permissions and tested behavior.
+- `README.md` describes what the app does, its data model, dependencies, permissions and how it is tested.
 
 The launcher passes the same props on each platform. A minimal web entry looks like this.
 
@@ -91,7 +91,7 @@ export default function Keep({ workspace, onClose }: AppProps) {
 }
 ```
 
-Web sessions can share one Vite server. Use a distinct, stable browser profile such as `http://localhost:5173/?profile=keep-mac` for each open tab. Profiles are scoped to the origin, including port. The default profile is `default`. Treat a profile as a local workspace name, never as a password or credential. Do not open a second SDK instance from a module.
+Several browser tabs can share one Vite server. Use a distinct, stable browser profile such as `http://localhost:5173/?profile=keep-mac` for each open tab. Profiles are scoped to the origin, including port. The default profile is `default`. Treat a profile as a local workspace name, never as a password or credential. Do not open a second SDK instance from a module.
 
 **First setup** — On Mac, create the workspace once, or choose **Devices → Create link code**. On the phone use **Link a device** to join that workspace. Two independently created spaces cannot be merged.
 

@@ -1,224 +1,82 @@
-# OFFLINE SUITE
+# Offline Suite
 
-**17 apps. One MacBook. One iPhone. No internet required for the demo.**
+**17 productivity apps for macOS, iPhone and the web that work with no internet.**
 
-Build a local-first productivity suite with the [Offline Protocol SDK](../offline-protocol-sdk/README.md). Take a picture on the phone and open it on the Mac. Submit a form and watch a spreadsheet change. Disconnect the devices from each other, edit the same document on both, then bring them back together and see both edits survive.
+Offline Suite is a local-first productivity suite built on the [Offline Protocol SDK](../offline-protocol-sdk/README.md). Your devices talk to each other directly over local Wi-Fi, with no server in between. Take a picture on the phone and open it on the Mac. Submit a form and watch a spreadsheet change. Disconnect the devices from each other, edit the same document on both, then bring them back together and see both edits survive.
 
-**Status** — The macOS, web and iPhone shells, shared SDK service, device manager, file cache and shared pad are in place. All 17 app modules are planned. The SDK lives in the sibling directory `../offline-protocol-sdk`.
+Every app runs in the native Mac app, in the iPhone app and in a browser. Each one is tested against the real SDK engine with simulated devices going offline, editing and reconnecting. Keep and Docs have also been run on a MacBook and a physical iPhone. The checks on real devices that are still to run are listed under [Open work](#open-work).
 
-**[Start developing an app](DEVELOPMENT.md)** · Run `npm run mac` for the built desktop app or `npm run dev` for the browser. Each app session owns `apps/<slug>/` and receives a shared workspace instance from the launcher.
+[Apps](#apps) · [Getting started](#getting-started) · [Architecture](#architecture) · [Sync rules](#sync-rules) · [Testing](#testing) · [Repository layout](#repository-layout) · [Developer guide](DEVELOPMENT.md) · [Open work](#open-work)
 
-[App briefs](#app-briefs) · [Parallel development](#parallel-development) · [Architecture](#architecture) · [Sync rules](#sync-rules) · [Test plan](#test-plan) · [Launch video](#launch-video) · [SDK references](#sdk-references)
+## Apps
+
+| App | What it does | Familiar from |
+| --- | --- | --- |
+| [Keep](apps/keep/README.md) | Notes and checklists with pins, colors, labels, archive and trash | Google Keep |
+| [Tasks](apps/tasks/README.md) | Task lists with subtasks, due dates in their own time zone and reminders on each device | Google Tasks |
+| [Chat](apps/chat/README.md) | Encrypted direct and group conversations with replies, typing indicators and read receipts | Google Chat |
+| [Contacts](apps/contacts/README.md) | An address book with field-level merges, card sharing and a contact picker for other apps | Google Contacts |
+| [Calendar](apps/calendar/README.md) | Day and month views, time zones, invitations, RSVPs and local reminders | Google Calendar |
+| [Forms](apps/forms/README.md) | Versioned surveys with one stored response per submission and live charts | Google Forms |
+| [Docs](apps/docs/README.md) | A collaborative plain-text editor that merges edits made while apart | Google Docs |
+| [Drive](apps/drive/README.md) | Folders and files with previews, version history and per-file availability | Google Drive |
+| [Photos](apps/photos/README.md) | Camera capture and import, a gallery, albums, thumbnails and originals on demand | Google Photos |
+| [Sheets](apps/sheets/README.md) | A grid with formulas, charts and a live table of form responses | Google Sheets |
+| [Slides](apps/slides/README.md) | Decks with a full-screen presenter and an iPhone remote | Google Slides |
+| [Canvas](apps/canvas/README.md) | A shared whiteboard with live stroke previews and sticky notes | Google Drawings |
+| [Mail](apps/mail/README.md) | Letters between devices with an outbox, threads and attachments | Gmail |
+| [Sites](apps/sites/README.md) | A small wiki with versioned publishing and read-only sharing | Google Sites |
+| [Maps](apps/maps/README.md) | A bundled region map with pins, walking routes and live location | Google Maps |
+| [Meet](apps/meet/README.md) | One-to-one audio and video calls over the local network | Google Meet |
+| [AI](apps/ai/README.md) | Summaries and answers about your notes from Apple's on-device model on the Mac | Gemini |
+
+These are original apps with their own design. The products in the last column only describe familiar workflows.
+
+**Apps work together.** Forms feeds Sheets, Tasks feeds Calendar, Contacts provides the people for Chat, Mail, Meet, Calendar and Sites, Drive and Photos provide files for Slides, Mail and Sites, and Keep and Docs hand selections to AI. See [How the apps work together](#how-the-apps-work-together).
 
 ## What offline means
 
-| Situation | Expected behavior |
+| Situation | Behavior |
 | --- | --- |
-| Same Wi-Fi, router disconnected from the internet, cellular off | Both apps run locally. The devices exchange edits, files and messages directly. This is the primary demo setup. |
-| Devices completely out of contact | Each device can edit its local copy and open cached files. Changes reconcile after a link returns. Calls and live pointers stop. Files held only by the other device stay unavailable. |
-| Bluetooth only | A separate experiment for small edits and messages with compatible BLE bridges. Test discovery and throughput on the target hardware before advertising it. |
+| Same Wi-Fi, router disconnected from the internet, cellular off | Both apps run locally. The devices exchange edits, files and messages directly. This is the main setup. |
+| Devices completely out of contact | Each device edits its local copy and opens cached files. Changes reconcile after a link returns. Calls and live pointers stop. Files held only by the other device stay unavailable until it is back. |
+| Bluetooth only | Not used. The SDK has Bluetooth LE bridges for small edits and messages, but the suite keeps Bluetooth off on the iPhone, and it starts on the Mac only on request. |
 
-The suite needs no hosted sync backend for the primary demo. Bundle or cache the application, fonts, icons and dependencies in advance. Maps needs a local region pack and AI needs a local model. Use original branding and interfaces. Google products below describe familiar workflows.
+The suite needs no hosted sync backend. The application, fonts, icons and dependencies are bundled or cached in advance. Maps ships with a local region pack, and AI uses the model already on the Mac.
 
-## App briefs
+## Getting started
 
-Each row is one development session. Use the slug as the directory name under `apps/` and as the prefix for the app's documents. Effort estimates cover the first working two-device demo.
-
-| App | Google parallel | Slug | Effort | First demo |
-| --- | --- | --- | --- | --- |
-| [Keep](#01-offline-keep) | Keep | `keep` | Low | Tick a checklist item on the phone |
-| [Tasks](#02-offline-tasks) | Tasks | `tasks` | Low | Complete a task created on the Mac |
-| [Chat](#03-offline-chat) | Chat | `chat` | Low | Exchange encrypted messages and receipts |
-| [Contacts](#04-offline-contacts) | Contacts | `contacts` | Low | Merge edits to two fields on one card |
-| [Calendar](#05-offline-calendar) | Calendar | `calendar` | Low | Reschedule an event and see the new time |
-| [Forms](#06-offline-forms) | Forms | `forms` | Low | Submit on iPhone and update Sheets |
-| [Docs](#07-offline-docs) | Docs | `docs` | Low–medium | Merge text after a network break |
-| [Drive](#08-offline-drive) | Drive | `drive` | Medium | Drag in a PDF and open it on iPhone |
-| [Photos](#09-offline-photos) | Photos | `photos` | Medium | Photograph the Mac and see the photo on it |
-| [Sheets](#10-offline-sheets) | Sheets | `sheets` | Medium | Recalculate a total and redraw a chart |
-| [Slides](#11-offline-slides) | Slides | `slides` | Medium | Advance a Mac presentation from iPhone |
-| [Canvas](#12-offline-canvas) | Drawings | `canvas` | Medium | Sketch on the phone and reload the drawing on Mac |
-| [Mail](#13-offline-mail) | Gmail | `mail` | Medium | Queue a letter and deliver it on reconnect |
-| [Sites](#14-offline-sites) | Sites | `sites` | Medium | Publish a local wiki and browse it on iPhone |
-| [Maps](#15-offline-maps) | Maps | `maps` | Medium | Drop a pin on a downloaded map |
-| [Meet](#16-offline-meet) | Meet | `meet` | High | Make a two-way call over isolated Wi-Fi |
-| [AI](#17-offline-ai) | Gemini | `ai` | High | Summarize a synced note on the Mac |
-
-### 01 Offline Keep
-
-Capture short notes, checklists, pinned items, colors and labels. Give each note a document, use collaborative text for its body and key each checklist item's completion by a stable ID. Keep ordering separate from completion.
-
-**Done when** the Mac adds an item while the phone checks a different item offline, then both devices show the new item and the checkmark after reconnecting.
-
-### 02 Offline Tasks
-
-Organize tasks into lists with due dates, subtasks and completion state. Store independently editable fields separately. Let Calendar read due dates from Tasks. Each device schedules its own reminders.
-
-**Done when** a task created on the Mac can be completed on iPhone and remains complete after both apps restart.
-
-### 03 Offline Chat
-
-Build direct and group conversations with delivery states, replies and typing indicators. Use SDK messages for chat and ephemeral sends for typing. Store a local transcript keyed by message ID. Device linking alone does not copy chat history. Design an explicit history sync option if desired.
-
-**Done when** a message arrives once, its sender sees delivery, and a lost connection clears the typing indicator. Use a separate peer profile to demonstrate a conversation between people.
-
-### 04 Offline Contacts
-
-Build a searchable address book with names, phone numbers, email addresses, avatars and optional protocol addresses. Keep separate keys for different fields. Expose a contact picker to Chat, Mail, Meet and Calendar.
-
-**Done when** the Mac changes a name while the phone changes the number offline, and both changes survive. Keep contact data private unless the user explicitly shares a card.
-
-### 05 Offline Calendar
-
-Show day and month views, event details, invitations, RSVPs and local reminders. Preserve the event's time zone and distinguish all-day dates from instants. Store responses per attendee. Send invitations to other people through a peer session.
-
-**Done when** moving an event on iPhone updates the Mac and reschedules the local reminder. Test an RSVP with a separate attendee profile.
-
-### 06 Offline Forms
-
-Create short text, multiple-choice and checkbox questions. Give questions stable IDs. Store every submission under its own ID with the form version so edits to the form leave old answers intelligible. Derive counts from submissions. Expose submissions to Sheets by ID.
-
-**Done when** a phone submits a survey while disconnected and the Mac adds exactly one response and updates the chart after reconnecting twice.
-
-### 07 Offline Docs
-
-Start with a plain-text editor, titles, autosave and a visible connection indicator. Translate insertions and deletions into text operations. Keep cursor positions transient. Split longer documents into ordered sections before snapshots approach the group limit. Add formatting after text convergence works.
-
-**Done when** both devices can type together, separate, edit different parts of the same paragraph and reconnect to identical text containing both contributions. Test emoji and selection positions.
-
-### 08 Offline Drive
-
-Build folders, drag-and-drop import, rename, move, download and preview. Give each entry its own ID, parent ID and metadata. File revisions reference bytes by hash. Show whether a file is local, available from a peer, transferring or unavailable. Keep conflicting binary revisions accessible.
-
-**Done when** a PDF imported on Mac opens on the phone, a rename travels back, and the downloaded PDF still opens with the Mac disconnected. Verify the bytes match. Test a larger file over a direct session separately.
-
-### 09 Offline Photos
-
-Capture or import photos, browse a gallery and organize albums. Sync metadata and small thumbnail references first. Fetch thumbnails automatically when possible and request originals separately. Share storage by content hash with Drive.
-
-**Done when** an iPhone photo of the Mac appears in the Mac gallery, the original downloads on demand and the cached image reopens offline.
-
-### 10 Offline Sheets
-
-Build a grid with editable cells, basic formulas such as SUM and AVERAGE, and a chart. Give each cell its own key within a small sheet region. Evaluate formulas locally with a bounded parser and report cycles. Show a linked Forms table keyed by submission ID.
-
-**Done when** disconnected edits to two cells survive, both devices calculate the same total, and replaying a form submission creates no duplicate row. Two simultaneous writes to one cell resolve to one value.
-
-### 11 Offline Slides
-
-Create a deck with ordered slides, text boxes, image references, presenter notes and a full-screen viewer. Store each slide independently. Send the current slide ID during a presentation so a missed command can be corrected by the next update. Keep presenter notes out of an audience view.
-
-**Done when** an iPhone edits a title, then controls the Mac presentation. Reconnecting the remote restores the current position without replaying old taps.
-
-### 12 Offline Canvas
-
-Draw freehand strokes, shapes and sticky notes on a shared whiteboard. Send sampled previews over ephemeral messages. Persist completed strokes once, keyed by ID, in small batches or tiles. Use canvas coordinates independent of screen size.
-
-**Done when** a stroke appears on the other screen while drawing, then reloads from durable data even if intermediate preview packets were lost.
-
-### 13 Offline Mail
-
-Build an inbox, drafts, threads, sent items, attachments and an outbox for protocol peers. Sync drafts as documents. Give a sent letter an immutable ID and an explicit delivery state. Separate delivery to the recipient from copying history to the sender's own devices.
-
-**Done when** a letter composed out of range is delivered once after reconnecting and can be replied to in the same thread. External email addresses require a separate mail gateway with internet access.
-
-### 14 Offline Sites
-
-Build an editor for a small page tree with headings, links, images and a local preview. Publish a versioned manifest referencing pages and assets. Render safe structured content and retain the previous complete version while assets arrive. Use a separate shared space for other readers.
-
-**Done when** a wiki published on Mac can be opened and navigated on the phone after the Mac disconnects, including an image and a link to another page.
-
-### 15 Offline Maps
-
-Render a preloaded region with saved places, shared pins and route lines. Store annotations separately from the base map. Make live location opt-in, send it transiently and expire stale positions. Calculating new routes offline requires a local routing engine and routing data.
-
-**Done when** both devices open the map without tile requests, a phone pin appears on Mac and the pin survives relaunch. Include attribution for the map data in use.
-
-### 16 Offline Meet
-
-Start with a one-to-one audio call, then add camera video, mute, camera switching and hang-up. Use SDK messages for ringing, accepting, exchanging WebRTC offers, answers and ICE candidates. Use a separate WebRTC media connection for microphone and camera tracks. Give each call an ID and expiry so stale signaling cannot ring later.
-
-**Done when** both devices exchange live audio and video on a Wi-Fi network without internet, can end the call cleanly and release camera and microphone access. First test local media connectivity on the actual Mac and iPhone. Group conferencing is a later milestone.
-
-### 17 Offline AI
-
-Run a downloaded model locally on the Mac first. Let the user select a note or document, request a summary and save it back into the workspace. Sync prompts and completed answers by ID. Label where inference runs. Queue phone requests while the Mac is unreachable. Standalone phone inference needs its own compatible model and runtime.
-
-**Done when** the phone requests a summary of a selected note, the Mac generates it with internet disabled and the phone receives the result. The note remains readable without a model.
-
-## Parallel development
-
-Use one **workspace session** for shared infrastructure and one **app session** per slug. Import the [shared service and test fixture](DEVELOPMENT.md#shared-api) into each module. Use one app directory per session so web, iPhone, domain logic and tests for a feature stay together.
-
-### Layout and ownership
+The suite builds against the Offline Protocol SDK checked out next to it:
 
 ```text
-offline-g-suite/
-├── README.md
-├── clients/
-│   ├── macos/                AppKit host, Python engine and macOS adapter
-│   ├── web/                  Shared React screens and browser runtime
-│   └── ios/                  React Native shell and native permissions
-├── packages/
-│   ├── workspace/            SDK lifecycle, pairing, events and storage
-│   ├── contracts/            Shared types, versioned events and fixtures
-│   └── ui/                   Navigation, tokens and shared components
-└── apps/
-    └── <slug>/
-        ├── web/              React screens
-        ├── ios/              React Native screens
-        ├── shared/           Schema, logic and integration adapter
-        ├── tests/            Local and two-replica scenarios
-        └── README.md         Run instructions, dependencies and handoff
+parent/
+├── offline-protocol-sdk/    the SDK
+└── offline-g-suite/         this repository
 ```
 
-**Workspace session.** Own the root configuration, package manager and lockfile, client shells, shared packages, app registry, native builds and integration tests. Provide a launcher with the 17 slugs above, one connection indicator and a device manager. Implement a minimal two-way text sync before integrating full features. Publish shared interfaces and a test adapter early.
+You need an Apple Silicon Mac with Xcode, Node with npm 11, Rust and Cargo, `uv`, and CocoaPods for the iPhone. All three clients use the SDK's sources from the sibling checkout, including device-linking APIs that are not in a published release yet. The web client also needs the SDK's generated WebAssembly build, and the iPhone needs its generated Swift bridge and `xcframework`. If they are missing or out of date, follow the SDK's [build instructions](../offline-protocol-sdk/README.md#building-the-sdk).
 
-**App sessions.** Create and work in `apps/<slug>/`. Own the module's screens, data model, tests and README. Consume the shared workspace service. Until it exists, use an app-local adapter and label simulated data. Record requested dependencies, permissions and contract changes in the app README for integration. Leave other apps, the SDK checkout, root lockfile and shared configuration to their owners.
-
-**Integration.** A single session wires each module into the launcher and resolves shared dependencies. Keep status and test results in app READMEs so 17 sessions can work without editing this file. Use separate test profiles for simultaneous browser previews. Reserve the physical iPhone and its native build for one integration run at a time.
-
-### Starter prompt for each app session
-
-Replace `<slug>` with a slug from the table. Open the session in this project directory.
-
-```text
-Read README.md and DEVELOPMENT.md, especially the <slug> brief, architecture
-and sync rules. Build Offline <slug> under apps/<slug>/ for macOS and web
-(shared React screens) and React Native iPhone. Use the injected workspace service and AppProps.
-Keep any temporary fixture adapter inside your app. Do not start a second SDK
-instance or change another session's files. Implement the first demo and test
-the relevant offline, reconnect and restart behavior. Document how to run it,
-new dependencies, integration needs, tests actually run and remaining gaps in
-apps/<slug>/README.md. Distinguish simulated behavior from real device results.
+```sh
+npm ci --ignore-scripts      # skips the sibling SDK package's prepare hook
+npm run dev                  # the browser client at http://localhost:5173
+npm run mac:build && npm run mac   # the native Mac app
+npm run ios:pods             # then build clients/ios/ios/OfflineSuite.xcworkspace in Xcode
 ```
 
-### Interfaces between apps
+In a browser, give each tab its own profile, such as `http://localhost:5173/?profile=keep-a`, so two tabs act as two devices. The full list of commands, the Mac and iPhone builds, and the shared API for apps are in the [developer guide](DEVELOPMENT.md).
 
-The producer owns the source record. Consumers read it through a shared interface or keep a derived view that can be rebuilt. The initial versioned event types are in [packages/contracts](packages/contracts/index.ts).
+### Connect two devices
 
-| Producer → consumer | Minimum information | Independent test |
-| --- | --- | --- |
-| Forms → Sheets | Form ID, version, submission ID, question IDs and answers | Deliver one submission twice and expect one row |
-| Tasks → Calendar | Task ID, title, due date, time zone and completion | Move the due date and expect one updated calendar entry |
-| Contacts → Chat, Mail, Meet, Calendar | Contact ID, display name and selected peer address, plus the card's first email when it has one | Choose between two contacts with the same name |
-| Drive and Photos → Docs, Slides, Mail, Sites | Asset hash, byte length, MIME type, display name and holder | Show missing bytes, then receive and verify the asset |
-| Keep and Docs → AI | Explicitly selected text, source ID and revision | Change the source during inference and retain the original revision on the result |
+1. **Prepare the devices.** Launch the Mac app (or the browser client) and the iPhone app on the same Wi-Fi network. Grant Local Network access on both and keep the iPhone app in the foreground.
+2. **Find each other.** The Mac app and the iPhone discover each other automatically over Bonjour. For a browser, the iPhone shows a dial code under **Devices → Show dial code**, and the browser scans it to open a WebRTC Direct connection.
+3. **Link once.** On the Mac, choose **Devices → Create link code**. On the iPhone, choose **Devices → Scan Mac code** and scan the one-time QR code, which expires in two minutes. Both devices then share one personal space.
+4. **Check the result.** Both device lists show the same devices. Save a line in **Shared pad** on one device and it appears on the other. Relaunching the apps does not require linking again.
 
-Use stable IDs for references. A consumer should never have to write another app's private documents. Keep previews functional with example records until both ends of each integration exist. The shell mounts one app at a time, so a consumer asks for a Drive file or photo with `pickAsset` from `@suite/workspace/pick` (`asset.pick` answered by `asset.picked`). The shell shows a picker over the open app. See [Shared API](DEVELOPMENT.md#shared-api). The shell also opens AI for Keep's and Docs' `ai.selection`, and shows an incoming-call banner for Meet while Meet is closed. See [Messages between people and closed apps](DEVELOPMENT.md#messages-between-people-and-closed-apps).
-
-### Suggested integration order
-
-1. **Workspace + Keep + Docs** — Prove pairing, persistence, editing and reconciliation.
-2. **Drive + Photos + Forms + Sheets + Canvas** — Prove file availability, cross-app updates and live previews.
-3. **Contacts + Tasks + Calendar + Chat + Mail + Slides + Sites** — Connect personal data, messaging and sharing workflows.
-4. **Maps + Meet + AI** — Integrate region packs, media and local inference. Test these dependencies early in their own sessions.
-
-This order is for integration. All app sessions can start independently.
+Link codes control who joins your space. Never share, log or record usable codes. Two spaces created separately cannot be merged later, so create the space once and link every other device to it.
 
 ## Architecture
 
-Run one persistent SDK instance per client profile. Each install keeps its own identity. Link the user's devices into one personal space and let each module use that space through a shared service.
+Each client profile runs one persistent SDK instance with its own identity. A person's devices are linked into one personal space, and every app uses that space through a shared workspace service.
 
 ```text
 MacBook                                            iPhone
@@ -231,32 +89,35 @@ Browser (optional) ───── WebRTC Direct ────── iPhone liste
              Meet adds a separate media connection.
 ```
 
-| Shared concern | Proposed implementation |
+| Concern | Implementation |
 | --- | --- |
-| macOS | [Native desktop app](DEVELOPMENT.md#native-macos) with a bundled Python engine and local React screens. It stays available while its window is closed. |
-| Web | Durable browser node in a secure context. Precache a complete app build including the worker and WASM. Use browser-local storage for assets. |
-| iPhone | Bundle the app and SDK for a launch without a development server. Keep a stable profile, request local network permission and open the listener in the foreground. |
-| Identity | Personal space for the user's own devices. Use separate direct sessions or groups when collaborating with other people. |
-| Data | A shared TypeScript service wraps the Python, browser and React Native document stores. Pass the target space explicitly. |
-| Files | Local storage indexed by content hash. Keep an inventory of locally available bytes and answer peer requests. |
-| Search | Build a local index from records this device holds. The SDK supplies document replication and name filtering. |
-| UI | One launcher, consistent navigation and clear states for saved locally, connecting, waiting for a peer, transferring and unavailable. |
+| macOS | A [native app](DEVELOPMENT.md#native-macos) with a Swift host, a bundled Python engine and the React screens. It keeps syncing while its window is closed. |
+| Web | A durable browser node in a secure context. The production build precaches the whole app, including the worker and WebAssembly, so it opens offline. Files use the browser's private file system (OPFS). |
+| iPhone | A React Native app with the SDK and every app's screen bundled, so it runs without a development server. It keeps a stable identity, asks for local network access and listens in the foreground. |
+| Identity | A personal space for the user's own devices. Collaboration with other people uses direct encrypted sessions or group spaces. |
+| Data | A shared TypeScript service wraps the Python, browser and React Native document stores. Every call names its space. |
+| Files | Local storage indexed by SHA-256, shared by every app, with holder records so devices know who can serve which bytes. |
+| UI | One launcher with consistent navigation and clear states: saved on this device, connecting, waiting for a device, transferring and unavailable. |
 
-### Connect the two devices
+### How the apps work together
 
-The SDK checkout at `11afca84` lists device linking under **Unreleased**. Build matching web and iPhone bindings from a revision that includes it. Verify both sides expose the APIs before using published packages. Use the same application ID on both clients and distinct durable device identities.
+The producer owns the source records. Consumers read them through a published read-only interface, or keep a derived view they can rebuild, and never write another app's documents. The versioned event types are in [packages/contracts](packages/contracts/index.ts).
 
-1. **Prepare the devices.** Launch the Mac app or cached browser client and bundled iPhone client on the same Wi-Fi network. Keep the iPhone app in the foreground. Disable internet transports and external relays for the demo.
-2. **Open a network connection.** The native Mac app and iPhone discover each other automatically over Bonjour. For the browser only, the iPhone calls `openWebrtcDirect()` and shows a dial code. The browser uses `WebRtcCarrier.dial(code)` and waits for the peer identity and secure session. The dial code opens a transport.
-3. **Link the user's devices once.** The Mac creates a personal space with `createPersonalSpace()` and shows a one-time QR code from `createDeviceLinkCode()`. The phone scans it and calls `linkDeviceWithCode(code)`. Wait for `device_linked` or handle `device_link_refused`. This link code controls membership.
-4. **Check the result.** Confirm that `personalSpaceId()` matches and `listLinkedDevices()` shows both devices. Write and flush a note from each side. Restart the Mac client and check its address, membership and note.
-5. **Reconnect when needed.** The Mac app rediscovers the foreground iPhone over Wi-Fi. For browser connections, losing Wi-Fi or backgrounding the iPhone closes its listener. Reopen it and dial again with a fresh code as needed. A saved membership survives a network disconnect.
+| Producer → consumer | Information shared | What the tests check |
+| --- | --- | --- |
+| Forms → Sheets | Form ID, version, submission ID, question IDs and answers | Delivering one submission twice gives one row |
+| Tasks → Calendar | Task ID, title, due date, time zone and completion | Moving the due date gives one updated calendar entry |
+| Contacts → Chat, Mail, Meet, Calendar, Sites | Contact ID, display name and chosen device address, plus the card's first email when it has one | Two contacts with the same name stay distinct |
+| Drive and Photos → Slides, Mail, Sites | Asset hash, byte length, MIME type, display name and holder | Missing bytes show as missing, then arrive and are verified |
+| Keep and Docs → AI | Explicitly selected text, source ID and revision | Changing the source during inference keeps the original revision on the result |
 
-Never log, commit or publish usable codes. Blur them in recordings. Each linked device can add or remove devices. An unlinked device retains existing local copies. Use test data for the launch.
+The shell mounts one app at a time, so a consumer asks for a Drive file or a photo with `pickAsset` from `@suite/workspace/pick`, and the shell shows a picker over the open app. The shell also opens AI for Keep's and Docs' selections, and shows an incoming-call banner for Meet while Meet is closed. Messages between people (chat messages, letters, invitations, shared cards and call rings) reach a device even while their app is closed: the workspace holds them and hands them over when the app opens. See the [Shared API](DEVELOPMENT.md#shared-api).
 
 ## Sync rules
 
-| SDK primitive | Use it for | Concurrent behavior |
+These are the rules every app follows.
+
+| SDK primitive | Used for | Concurrent behavior |
 | --- | --- | --- |
 | `text` | Note bodies, paragraphs and drafts | Edits merge at character level |
 | `map` | Cell values, properties and task status | Last writer wins per key. Different keys merge independently |
@@ -264,83 +125,78 @@ Never log, commit or publish usable codes. Blur them in recordings. Each linked 
 | `counter` | Additive totals | Independent increments add together |
 | Attachment reference | File content hash and metadata | References replicate. The receiving app requests the bytes |
 | Encrypted message | Invitations, letters, chat and call setup | The app owns transcript storage and user-visible delivery state |
-| Ephemeral message | Typing, cursors and stroke previews | Live only. A missing update must be safe to discard |
+| Ephemeral message | Typing, cursors, stroke previews and presentation state | Live only. A missing update is safe to discard |
 
 ### Durable records
 
-- Use names such as `keep.note.<id>`, `docs.section.<id>` and `forms.response.<id>`. SDK document and collection names permit 1–128 bytes of letters, numbers, dots, underscores and hyphens. Include a schema version in each record.
-- Give independently editable fields their own keys. A JSON object stored as one map value gets replaced as a unit. Use text insert/delete operations for shared prose.
-- Flush active edits on a short throttle, around twice per second, and once more on editing stop or lifecycle transition. Handle `data_changed` to refresh durable state. A successful local flush alone does not prove peer receipt.
-- Use `removeDoc` for a replicated removal and `deleteDoc` to drop a local copy that peers may refill. A concurrent edit can revive a removed document. Handle this explicitly in the UI.
-- Personal spaces are groups. **Snapshots over 32 KiB do not replicate in a group** in the referenced checkout. Partition long notes, sheets, canvases and indexes into small records. Test a fresh device joining after substantial edits. The separate compacted document ceiling is 1 MiB. Handle `data_doc_size_warning` and `data_doc_unsyncable`.
-- Keep one subscription policy for the whole workspace. If using `setInterest`, coordinate prefix patterns across apps and declare them at startup. Filtering by name does not provide access control.
+- Documents have names such as `keep.note.<id>`, `docs.section.<id>` and `forms.response.<id>`. SDK document and collection names allow 1–128 bytes of letters, numbers, dots, underscores and hyphens. Each record includes a schema version.
+- Fields that can be edited independently have their own keys. A JSON object stored as one map value is replaced as a unit. Shared prose uses text insert and delete operations.
+- Active edits are flushed on a short throttle, around twice a second, and once more when editing stops or the app goes to the background. A successful local flush alone does not prove that a peer received it.
+- `removeDoc` is a replicated removal, and `deleteDoc` drops a local copy that peers may refill. A concurrent edit can revive a removed document, so apps either use a trash flag instead or tell the user when a document comes back.
+- **Group snapshots over 32 KiB do not replicate**, and a snapshot carries the document's history. Apps split long notes, sheets, canvases and documents into small records. The separate compacted document ceiling is 1 MiB. Apps handle `data_doc_size_warning` and `data_doc_unsyncable`.
+- A device accepts at most 1024 document names from peers in one space, shared by every app. Apps keep their document counts bounded, and the workspace warns when a space reaches 80% of the limit.
 
 ### Files and live traffic
 
-- Group and personal-space attachment transfers are capped at **1 MiB per blob**. Use `fetchAttachmentFrom` with a known holder for small assets. For larger files, establish a direct 1:1 session and use `fetchAttachment` in that scope. Keep the shared metadata in the personal space.
-- On `data_attachment_requested`, answer with `provideAttachment` or `declineAttachment`. Store verified received bytes, surface unavailable transfers and support retry. Set a practical size limit because a received blob is materialized in memory.
-- An asset reference alone cannot open a file while its holder is away. Offer an explicit **Keep on this device** action. Use hashes for storage keys and treat names as display text.
-- The SDK's WebRTC Direct channel carries protocol data. Meet adds media capture and playback via [WebRTC peer connections](https://webrtc.org/getting-started/peer-connections) and [media tracks](https://webrtc.org/getting-started/remote-streams). The separate low-latency link in the SDK checkout is Rust-only. Use available ephemeral messaging for early pointer and drawing demos.
+- Attachment transfers in the personal space are capped at **1 MiB per blob**. Larger files go over a direct 1:1 session. The shared metadata stays in the personal space.
+- A device answers file requests only from its own linked devices, or from people and group spaces it explicitly granted access to. Received bytes are verified against their hash before they are stored. Apps show unavailable transfers and offer a retry.
+- An asset reference alone cannot open a file while its holder is away. Drive and Photos offer **Keep on this device**, and storage keys are hashes, with names as display text only.
+- The SDK's WebRTC Direct channel carries protocol data. Meet adds its own [WebRTC peer connection](https://webrtc.org/getting-started/peer-connections) for camera and microphone [tracks](https://webrtc.org/getting-started/remote-streams).
 
-## Test plan
+## Testing
 
-The packaged macOS helper and a separate iPhone 17 simulator test client discovered each other over Bonjour, linked and exchanged text in both directions. The test passed the code through a temporary simulator file in place of scanning it. A separate two-helper test covered restart and catch-up. Run the [native tests](DEVELOPMENT.md#native-macos) after changes to the bridge.
+Each app is tested at several levels, and each README says which level covers what:
 
-### Evidence from the SDK
+| Level | What it runs | Command |
+| --- | --- | --- |
+| Pure logic and in-memory fixture | One simulated device with no networking or merging | `npx tsx --test apps/<slug>/tests/*.test.ts` |
+| Real SDK replicas | The SDK's WebAssembly engine behind real workspaces, linked over in-memory links that can go offline, restart and reconnect | Same command |
+| Browser | Two Chromium profiles with real browser SDK nodes on the dev server | `node apps/<slug>/tests/browser.mjs` with `npm run dev` running |
+| Native | The packaged Mac app, two Mac helpers over the LAN, and an iPhone simulator test app | `npm run mac:smoke`, `npm run mac:test`, `npm run mac:test:ios`, `npm run ios:check` |
+| Devices | A MacBook and a physical iPhone, with the internet uplink cut | By hand, recorded in each app's README |
 
-The [recorded device-linking run](../offline-protocol-sdk/docs/bridges/web-devices.md#device-linking) on December 18, 2026 used a durable MacBook Chromium profile and the React Native example on an iPhone 16 over home Wi-Fi. Linking took **634 ms**. A document synced Mac to iPhone in **339 ms** and back in **326 ms**. The browser retained its identity, space and document across restart. These are observations from one SDK run. Measure the suite itself with the internet disconnected before quoting performance publicly.
+`npm run typecheck` checks both clients, the shared packages and every app. `npm test` runs the fast shared tests, and `npm run check` adds the browser build and Chromium tests.
 
-The SDK's two-replica merge example can be run from this project directory before the suite exists.
+The packaged Mac helper and an iPhone 17 simulator test client have discovered each other over Bonjour, linked and exchanged text in both directions, and a two-helper test covers restart and catch-up. In the SDK's own [recorded device-linking run](../offline-protocol-sdk/docs/bridges/web-devices.md#device-linking), a MacBook browser and an iPhone 16 linked in **634 ms**, and a document synced Mac to iPhone in **339 ms** and back in **326 ms**. Those figures come from one SDK run, not from the suite.
+
+The SDK's two-replica merge example runs from the SDK checkout:
 
 ```sh
 cd ../offline-protocol-sdk
 cargo run --locked --offline --package offline-protocol-data --example offline_merge
 ```
 
-With dependencies cached, expect `identical: true`, three packing entries and a count of two. This checks merge behavior in software. The hardware checks below exercise the actual connection.
+With dependencies cached, it prints `identical: true`, three packing entries and a count of two.
 
-### Release checks for each app
+## Repository layout
 
-- [ ] Run the app's **Done when** scenario from the brief on MacBook and iPhone. Record the SDK revision, client builds, devices and result.
-- [ ] Disconnect the router's internet uplink and turn off cellular. Confirm both clients launch and use only local resources.
-- [ ] Test changes in both directions where applicable. Break the device link, make independent changes and reconnect. Check for loss and duplicates.
-- [ ] Restart both clients and verify identity, durable data and downloaded assets. Check that live-only state expires.
-- [ ] Background and resume the iPhone. Show connection loss, reopen the listener and reconnect without adding a duplicate device.
-- [ ] Test missing files, oversized records and permission denials relevant to the app. Give the user a recovery action.
-- [ ] Check the integrated flow with real peers. Document which tests used fixtures, simulators or physical devices.
+```text
+offline-g-suite/
+├── clients/
+│   ├── macos/                Swift host, Python engine and macOS adapter
+│   ├── web/                  Browser shell and runtime, shared by the Mac app
+│   ├── ios/                  React Native shell and native modules
+│   └── shared/               Shell logic shared by all three (hand-offs, ring banner)
+├── packages/
+│   ├── workspace/            SDK lifecycle, linking, events, files, inbox and test harnesses
+│   ├── contracts/            Shared types, versioned events and inbox policies
+│   ├── notifications/        Local notifications for web, Mac and iPhone
+│   └── ui/                   Navigation, tokens and shared components
+├── apps/
+│   └── <slug>/
+│       ├── web/              React screen for macOS and web
+│       ├── ios/              React Native screen
+│       ├── shared/           Schema, logic and interfaces for other apps
+│       ├── tests/            Fixture, replica and browser scenarios
+│       └── README.md         What the app does, how it works and how it is tested
+└── tests/                    Cross-app and shell tests
+```
 
-## Launch video
-
-Film both screens together. Show the disconnected uplink and disabled cellular data while local Wi-Fi remains on. Use the same example project throughout the video. Record only features that pass their hardware checks.
-
-| Time | Shot |
-| --- | --- |
-| 0–5 s | Disconnect the router's internet cable and show cellular is off. |
-| 5–10 s | Open the suite and link the devices. Obscure codes. |
-| 10–17 s | Type a line in Docs on the Mac and watch it arrive on iPhone. |
-| 17–23 s | Photograph the Mac with iPhone and show the photo in the Mac gallery. |
-| 23–29 s | Drop a PDF into Drive and open the downloaded copy on iPhone. |
-| 29–35 s | Check off an item in Keep and show both lists. |
-| 35–42 s | Submit a Form and show its Sheets chart change. |
-| 42–52 s | Break the local link, edit both copies, reconnect and highlight both edits. Label any time cuts. |
-| 52–58 s | Make a local Meet call. If media is still in testing, draw on Canvas instead. |
-| 58–60 s | End on the launcher and “Built with Offline Protocol.” |
-
-### Draft launch post
-
-Use once the named apps work on the isolated network. Adjust the list to match the footage.
-
-> I built an OFFLINE SUITE.
->
-> Docs, Drive, Sheets, Keep, Photos and Meet on my MacBook and iPhone over Wi-Fi with no internet.
->
-> Then I cut Wi-Fi too, edited the same doc on both devices and watched the edits merge when I reconnected.
->
-> Built with Offline Protocol.
+The clients discover each app's `web/index.tsx` and `ios/index.tsx` at build time, so adding an app needs no change to the shells. See [Add an app](DEVELOPMENT.md#add-an-app-without-editing-the-shell).
 
 ## SDK references
 
-These links assume the suite and SDK are sibling directories.
+These links assume the suite and the SDK are sibling directories.
 
 - [Release status and device-linking limits](../offline-protocol-sdk/CHANGELOG.md#unreleased)
 - [Data model, durability and replication](../offline-protocol-sdk/docs/data.md) and [attachment API](../offline-protocol-sdk/docs/api-reference.md#attachments)
@@ -348,3 +204,21 @@ These links assume the suite and SDK are sibling directories.
 - [Web client setup](../offline-protocol-sdk/bindings/web/README.md), [browser bridge behavior](../offline-protocol-sdk/docs/bridges/web.md) and [React Native integration](../offline-protocol-sdk/docs/react-native-integration.md)
 - [Browser-to-phone connection example](../offline-protocol-sdk/examples/web-direct/README.md) and [durable device-link test](../offline-protocol-sdk/bindings/web/test/device-link.html)
 - [Offline merge example](../offline-protocol-sdk/crates/offline-protocol-data/examples/offline_merge.rs) and [low-latency link design](../offline-protocol-sdk/docs/adr/0040-a-real-time-link-keeps-nothing.md)
+
+## Open work
+
+This section tracks work still to do. It will be removed once it is done.
+
+### Device runs
+
+Every app passes its automated tests, and Keep and Docs have run on a MacBook and an iPhone 16. Each app's README ends with an **Open work** list of the checks still to run on a MacBook and a physical iPhone. Most need the app's main scenario repeated on devices with the router's internet uplink cut.
+
+### Release checks for each app
+
+- [ ] Run the app's main scenario on a MacBook and an iPhone. Record the SDK revision, client builds, devices and result.
+- [ ] Disconnect the router's internet uplink and turn off cellular. Confirm both clients launch and use only local resources.
+- [ ] Test changes in both directions. Break the device link, make independent changes and reconnect. Check for loss and duplicates.
+- [ ] Restart both clients and verify identity, durable data and downloaded files. Check that live-only state expires.
+- [ ] Background and resume the iPhone. Show connection loss, reopen the listener and reconnect without adding a duplicate device.
+- [ ] Test missing files, oversized records and permission denials relevant to the app, and check that each has a recovery action.
+- [ ] Check the integrated flows between apps with real devices.
