@@ -5,6 +5,7 @@ import { palette as p, short, useWorkspace } from '@suite/ui';
 import type { Workspace } from '@suite/workspace';
 import { answerPick, servePicks, type AssetPick } from '@suite/workspace/pick';
 import { describeWhereabouts, matchesQuery, usePickable, type Pickable } from '../shared/pickable';
+import { deviceNoun } from '@suite/ui/native';
 
 // The shell's Drive and Photos picker on iPhone. It answers `asset.pick`
 // requests from the open app in a sheet over it. The app stays mounted
@@ -50,7 +51,7 @@ function Picker({ w, request, cancel }: { w: Workspace; request: AssetPick; canc
   );
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
-  const name = (a: string) => (a === state.address ? 'this iPhone' : short(a));
+  const name = (a: string) => (a === state.address ? `this ${deviceNoun}` : short(a));
   const items: Pickable[] = lists
     ? (tab === 'drive' ? lists.drive : lists.photos).filter((i) => matchesQuery(i, query))
     : [];
@@ -110,7 +111,7 @@ function Picker({ w, request, cancel }: { w: Workspace; request: AssetPick; canc
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {!space ? (
-          <Text style={s.muted}>Link this iPhone to your workspace first.</Text>
+          <Text style={s.muted}>Link this {deviceNoun} to your workspace first.</Text>
         ) : !lists ? (
           <Text style={s.muted}>Looking for files…</Text>
         ) : !items.length ? (
@@ -154,7 +155,7 @@ function Picker({ w, request, cancel }: { w: Workspace; request: AssetPick; canc
           })
         )}
         <Text style={[s.muted, { marginTop: 12 }]}>
-          The app keeps a reference. Files not on this iPhone are fetched from a linked device that
+          The app keeps a reference. Files not on this {deviceNoun} are fetched from a linked device that
           has them.
         </Text>
       </ScrollView>

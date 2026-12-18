@@ -1,5 +1,5 @@
-import { Share } from 'react-native';
 import FS from 'react-native-fs';
+import { pickedPaths, shareFile } from '@suite/ui/native';
 import { errorCodes, isErrorWithCode, pick } from '@react-native-documents/picker';
 import { errorCodes as viewerErrors, isErrorWithCode as isViewerError, viewDocument } from '@react-native-documents/viewer';
 import { fromByteArray, toByteArray } from '@suite/workspace/files';
@@ -11,7 +11,6 @@ import { formatSize, guessMime } from '../shared/bytes';
 // folder (import mode); Mail removes that copy once the bytes are stored.
 
 const OPEN_DIR = FS.CachesDirectoryPath + '/MailOpen';
-const plainPath = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, ''));
 
 export type Chosen = { bytes: Uint8Array; name: string; mime: string } | { problem: string } | null;
 
@@ -25,7 +24,8 @@ export async function chooseFile(): Promise<Chosen> {
     throw e;
   }
   if (!picked || picked.error || !picked.uri) return { problem: 'Could not read that file.' };
-  const path = plainPath(picked.uri);
+  const [path] = await pickedPaths([picked]);
+  if (!path) return { problem: 'Could not read that file.' };
   const name = picked.name ?? 'File';
   try {
     const size = picked.size ?? Number((await FS.stat(path)).size);
@@ -51,7 +51,7 @@ export async function openInQuickLook(bytes: Uint8Array, hash: string, name: str
     await viewDocument({ uri: 'file://' + path, headerTitle: name, mimeType: mime, presentationStyle: 'pageSheet' });
   } catch (e) {
     if (isViewerError(e) && e.code === viewerErrors.UNABLE_TO_OPEN_FILE_TYPE)
-      await Share.share({ url: 'file://' + path, title: name });
+      await shareFile(path, name, mime);
     else throw e;
   }
 }

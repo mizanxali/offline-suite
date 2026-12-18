@@ -99,6 +99,11 @@ npm run typecheck
 - **Restart:** quitting and relaunching both apps kept the merged list, and they reconnected without pairing again.
 - **USB note:** a USB cable alone keeps the Mac and iPhone connected, even with the phone's Wi-Fi off, because the SDK reaches it over the cable's network interfaces. Separate the devices at the app level for offline tests, or unplug the phone.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** notes made on each device appeared on the other within seconds, and the Mac's existing notes arrived when the phone joined.
+- **Offline merge:** with the phone's Wi-Fi off, the phone appended to a note's body while the Mac renamed the same note. About 4 s after Wi-Fi returned, both devices showed the new title and the edited body.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

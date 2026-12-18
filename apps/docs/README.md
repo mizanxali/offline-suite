@@ -96,6 +96,11 @@ npm run typecheck
 - **Offline merge:** with the iPhone app's Local Network permission turned off, the Mac showed "Offline". The Mac inserted "early" near the start of a paragraph while the iPhone appended a sentence ending in 👨‍👩‍👧, and neither edit crossed. After reconnecting, both devices held the same 105-byte text containing both edits, compared byte for byte.
 - **Restart:** quitting and relaunching both apps restored the identical title and text, and they reconnected automatically.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** text typed on the phone reached the Mac, and emoji, including a joined family emoji, arrived intact.
+- **Offline merge:** with the phone's Wi-Fi off, the Mac inserted at the start and the phone typed at the end twice. After reconnecting, both devices held identical text with all three edits. The phone's caret stayed in place after the remote insert.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

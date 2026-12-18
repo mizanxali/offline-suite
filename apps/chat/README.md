@@ -149,6 +149,11 @@ npm run typecheck
 
 The browser script covers two unlinked profiles, starting a chat by address, one copy received from "Unknown sender", read state, typing shown then cleared, a quoted reply, no duplicates, and a reload keeping the transcript.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** messages went both ways between the linked Mac and phone, with *Delivered* and then *Read*. These are one person's devices, not two people.
+- **Offline queue:** with the phone's Wi-Fi off, a Mac message showed *Waiting to send*. It arrived about 6 s after Wi-Fi returned.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

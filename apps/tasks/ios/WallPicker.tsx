@@ -1,11 +1,14 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { Platform, Pressable, Text } from 'react-native';
 
 // A native compact picker for a wall-clock date ('YYYY-MM-DD') or time
 // ('HH:MM'). It is pinned to UTC and maps the numbers through Date.UTC, so it
 // edits the digits only: no conversion to the device's zone and no daylight-
 // saving gaps. The zone stays with the record. Renders nothing for a value it
 // cannot read, so a typed field next to it remains the fallback.
-// Also used by Calendar's iPhone event form.
+// Also used by Calendar's iPhone event form. On Android the picker is a
+// dialog rather than an inline control, so it opens from a button that shows
+// the current value.
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -39,6 +42,35 @@ export default function WallPicker({
 }) {
   const date = toDate(mode, value);
   if (!date) return null;
+  if (Platform.OS === 'android')
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={() =>
+          DateTimePickerAndroid.open({
+            value: date,
+            mode,
+            is24Hour: true,
+            timeZoneName: 'UTC',
+            onChange: (e, picked) => {
+              if (e.type !== 'set' || !picked) return;
+              const next = fromDate(mode, picked);
+              if (next !== value) set(next);
+            },
+          })
+        }
+        style={({ pressed }) => ({
+          paddingHorizontal: 10,
+          paddingVertical: 8,
+          borderRadius: 8,
+          backgroundColor: '#e8efeb',
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Text style={{ fontSize: 15, color: '#162e2e' }}>{value}</Text>
+      </Pressable>
+    );
   return (
     <DateTimePicker
       value={date}

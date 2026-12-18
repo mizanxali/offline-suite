@@ -23,7 +23,7 @@ import { createRtcSession, unavailableSession, type MediaFactory } from '../shar
 import { isAddress } from '../shared/protocol';
 import { duration, outcomeLabel, type CallRecord } from '../shared/schema';
 import { nameOf, shortAddress, statusLine, useClock, useMeet, when } from '../shared/useMeet';
-import { native } from './rtc';
+import { allowCallMedia, native } from './rtc';
 
 const ACCENT = '#007e73';
 const RED = '#c8382f';
@@ -87,6 +87,10 @@ function Home({
   const start = async (peer: string, video: boolean) => {
     setError(null);
     try {
+      if (!(await allowCallMedia(video))) {
+        setError('Allow the microphone for Offline Suite in Settings to make calls.');
+        return;
+      }
       await manager.call(peer, { video });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start the call.');
@@ -304,14 +308,14 @@ function CallScreen({
             <Round
               label="Accept audio"
               color={GREEN}
-              onPress={() => void manager.accept({ video: false })}
+              onPress={() => void allowCallMedia(false).then(() => manager.accept({ video: false }))}
             >
               <Phone size={26} color="white" />
             </Round>
             <Round
               label="Accept with video"
               color={GREEN}
-              onPress={() => void manager.accept({ video: true })}
+              onPress={() => void allowCallMedia(true).then(() => manager.accept({ video: true }))}
             >
               <Video size={26} color="white" />
             </Round>

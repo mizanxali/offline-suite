@@ -32,6 +32,7 @@ import {
 import { problem } from '../shared/jobs';
 import { holdSelection, sourceKindOf, takeSelection, type Selection, type Source } from '../shared/sources';
 import { sourceChanged, stateLabel, useAI, type Where } from '../shared/useAI';
+import { deviceNoun } from '@suite/ui/native';
 
 const AI = '#8057bb';
 const kindIcon = { summarize: Sparkles, actions: ListChecks, ask: MessageCircleQuestion } as const;
@@ -46,7 +47,7 @@ export default function AIPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             AI keeps requests and answers in the workspace you share with your Mac, which runs the
             model. Open Devices and scan the Mac’s link code, then come back.
@@ -197,7 +198,7 @@ function Main({ w, ai }: { w: Workspace; ai: ReturnType<typeof useAI> }) {
                 </Text>
               )}
               {picked.from === 'source' && picked.source.missing > 0 && (
-                <Text style={s.banner}>Part of this document has not arrived on this iPhone yet.</Text>
+                <Text style={s.banner}>Part of this document has not arrived on this {deviceNoun} yet.</Text>
               )}
               {/* Read-only, but still selectable: a selection sends only that part. */}
               <TextInput

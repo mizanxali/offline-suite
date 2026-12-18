@@ -154,6 +154,11 @@ npm run typecheck
 
 **Builds:** the Mac app's smoke test covers the downloads that **Open** relies on. The iPhone client builds with the Files picker and Quick Look modules and launches in the iPhone 17 simulator.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** letters went from the phone to the Mac and from the Mac to the phone. A PDF attached on the phone through Android's picker arrived *On this device · verified*, and the letter showed *Delivered*.
+- **One person:** these are one person's linked devices. Replying to a letter from your own other device leaves the draft with no recipient, so the two-person check below is still open.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

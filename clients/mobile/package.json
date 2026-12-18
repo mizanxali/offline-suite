@@ -1,14 +1,20 @@
 {
-  "name": "@suite/ios",
+  "name": "@suite/mobile",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "start": "react-native start",
     "ios": "react-native run-ios",
+    "android": "react-native run-android",
+    "android:build": "cd android && ./gradlew assembleRelease",
+    "android:install": "cd android && ./gradlew installRelease",
     "bundle": "mkdir -p build && react-native bundle --platform ios --entry-file index.js --dev false --bundle-output build/main.jsbundle --assets-dest build",
-    "prestart": "node ../../scripts/ios-registry.mjs",
-    "prebundle": "node ../../scripts/ios-registry.mjs",
-    "preios": "node ../../scripts/ios-registry.mjs"
+    "prestart": "node ../../scripts/mobile-registry.mjs",
+    "prebundle": "node ../../scripts/mobile-registry.mjs",
+    "preios": "node ../../scripts/mobile-registry.mjs",
+    "preandroid": "node ../../scripts/mobile-registry.mjs",
+    "preandroid:build": "node ../../scripts/mobile-registry.mjs",
+    "preandroid:install": "node ../../scripts/mobile-registry.mjs"
   },
   "dependencies": {
     "@bam.tech/react-native-image-resizer": "^3.0.11",
@@ -34,6 +40,7 @@
     "@babel/core": "^7.26.0",
     "@babel/runtime": "^7.26.0",
     "@react-native-community/cli": "20.0.0",
+    "@react-native-community/cli-platform-android": "20.0.0",
     "@react-native-community/cli-platform-ios": "20.0.0",
     "@react-native/babel-preset": "0.82.1",
     "@react-native/metro-config": "0.82.1"

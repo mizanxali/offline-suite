@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChevronLeft, PenSquare, Reply, RotateCw, Send, Trash2, X } from 'lucide-react-native';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { palette as p, useWorkspace } from '@suite/ui';
@@ -12,6 +12,7 @@ import { C, type Attachment, type Draft, type Letter, type Recipient } from '../
 import type { Thread } from '../shared/store';
 import { deliveryLabel, formatTime, syncLabel, useMail, useSharedText, type Mail } from '../shared/useMail';
 import { chooseFile as chooseLocalFile, openInQuickLook } from './native';
+import { deviceNoun } from '@suite/ui/native';
 
 const RED = '#ce4948';
 const OK = '#148059';
@@ -22,7 +23,7 @@ export default function MailPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Mail keeps letters, drafts and the outbox in the workspace you share with your Mac. Open Devices and scan
             the Mac’s link code, then come back.
@@ -56,7 +57,7 @@ type Screen = { kind: 'list' } | { kind: 'thread'; id: string } | { kind: 'draft
 
 function useNamer(mail: Mail) {
   return useCallback(
-    (a: string) => (a === mail.me ? 'this iPhone' : mail.net.devices.includes(a) ? `your device ${shortAddress(a)}` : shortAddress(a)),
+    (a: string) => (a === mail.me ? `this ${deviceNoun}` : mail.net.devices.includes(a) ? `your device ${shortAddress(a)}` : shortAddress(a)),
     [mail.me, mail.net.devices],
   );
 }
@@ -186,7 +187,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
         <Text style={s.muted}>{folder === 'outbox' ? 'Nothing waiting. Every letter has been delivered.' : 'No sent letters yet.'}</Text>
       )}
       <View style={s.panel}>
-        <Text style={s.muted}>Your address on this iPhone</Text>
+        <Text style={s.muted}>Your address on this {deviceNoun}</Text>
         <Text selectable style={s.mono}>
           {mail.me}
         </Text>
@@ -334,7 +335,7 @@ function AttachmentList({ mail, record }: { mail: Mail; record: Draft | Letter }
       const image = sniffImage(bytes);
       if (image && bytes.length <= 2 * 1024 * 1024) setPreview({ hash: a.hash, uri: `data:${image};base64,${toBase64(bytes)}` });
       // Quick Look shows PDFs and documents; the bytes were verified by readBytes.
-      else await openInQuickLook(bytes, a.hash, a.name, a.mime).catch(() => Alert.alert(a.name, 'Quick Look could not open this file.'));
+      else await openInQuickLook(bytes, a.hash, a.name, a.mime).catch(() => Alert.alert(a.name, Platform.OS === 'ios' ? 'Quick Look could not open this file.' : 'No app could open this file.'));
     } catch {
       // The availability line shows why.
     }
@@ -473,7 +474,7 @@ function Composer({ mail, draft, onDone, chooseContact }: { mail: Mail; draft: D
           <Trash2 size={14} color={p.ink} />
         </Btn>
       </View>
-      <Text style={s.muted}>Send puts the letter in this iPhone’s outbox. It goes when the recipient is in reach, once.</Text>
+      <Text style={s.muted}>Send puts the letter in this {deviceNoun}’s outbox. It goes when the recipient is in reach, once.</Text>
     </>
   );
 }

@@ -50,6 +50,7 @@ import {
 import { cardFor, saveReceived, type Include, type Received } from '../shared/share';
 import { syncLabel, useAvatar, useContacts, useDraft, type Book } from '../shared/useContacts';
 import ContactPicker from './ContactPicker';
+import { deviceNoun } from '@suite/ui/native';
 
 const ACCENT = '#6356c1';
 
@@ -59,7 +60,7 @@ export default function ContactsPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Contacts live in the workspace you share with your Mac. Open Devices and scan the Mac’s
             link code, then come back.

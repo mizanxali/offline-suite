@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")/../ios"
+cd "$(dirname "$0")/../mobile"
 phone="${SIMULATOR:-iPhone 17}"
 app=build/Interop.app
 sourceApp=build/DerivedData/Build/Products/Debug-iphonesimulator/OfflineSuite.app

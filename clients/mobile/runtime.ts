@@ -1,19 +1,32 @@
 import { phoneStorage } from './storage';
 import { AppState } from 'react-native';
-import { DataStore, OfflineProtocol } from '@offline-protocol/mesh-sdk';
+import {
+  DataStore,
+  OfflineProtocol,
+  requestMeshPermissionsForConfig,
+  type ProtocolConfig,
+} from '@offline-protocol/mesh-sdk';
 import { Workspace } from '@suite/workspace';
 import { APP_LABEL } from '@suite/contracts';
 
 export async function openPhone(profile = 'default') {
-  const sdk = new OfflineProtocol({
+  const config: ProtocolConfig = {
     appLabel: APP_LABEL,
     profile,
+    // iPhone: Network framework streams on the LAN (Bonjour). Android: DNS-SD
+    // on the current Wi-Fi network, which finds the Mac's Bonjour service,
+    // plus Wi-Fi Direct.
     transports: {
       wifiDirect: { enabled: true },
       ble: { enabled: false },
       internet: { enabled: false },
     },
-  });
+  };
+  // Android asks for Nearby devices (13+) or location (12 and lower) before
+  // the transport starts. On iPhone the system prompts when it starts.
+  // A refusal still opens the workspace; LAN peers are then not found.
+  await requestMeshPermissionsForConfig(config).catch(() => undefined);
+  const sdk = new OfflineProtocol(config);
   // Capture initial discovery and delivery events while identity storage opens.
   type NativeEvent = import('@offline-protocol/mesh-sdk').ProtocolEvent;
   const early: NativeEvent[] = [];

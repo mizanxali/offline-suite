@@ -143,6 +143,12 @@ npm run typecheck
 
 **Builds:** the iPhone client builds with the camera, thumbnail and photo picker modules and launches in the iPhone 17 simulator.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Android → Mac:** a photo imported through Android's photo picker showed as a thumbnail on the Mac, and opening it fetched the original (738 × 1600, 112 KB).
+- **Mac → Android:** a photo imported on the Mac showed on the phone. **Download original** fetched it, and **Share** opened the chooser with the image.
+- **Camera:** **Take photo** asked for the camera and opened the capture screen. No photo was taken.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

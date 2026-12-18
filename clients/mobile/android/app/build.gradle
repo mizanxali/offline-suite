@@ -1,0 +1,78 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+// The React Native project root is clients/mobile; npm workspaces hoist the
+// packages to the repository root's node_modules.
+def modules = "../../../../node_modules"
+
+// The Mac interop test (clients/macos/test-android.sh) builds a separate app
+// with -PsuiteInterop: its own application ID and tests/mac-peer.js as entry.
+def interop = project.hasProperty("suiteInterop")
+
+react {
+    root = file("../../")
+    reactNativeDir = file("$modules/react-native")
+    codegenDir = file("$modules/@react-native/codegen")
+    cliFile = file("$modules/@react-native-community/cli/build/bin.js")
+    hermesCommand = file("$modules/react-native/sdks/hermesc").absolutePath + "/%OS-BIN%/hermesc"
+    entryFile = file(interop ? "../../tests/mac-peer.js" : "../../index.js")
+    autolinkLibrariesWithApp()
+}
+
+def enableProguardInReleaseBuilds = false
+
+android {
+    ndkVersion rootProject.ext.ndkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    compileSdk rootProject.ext.compileSdkVersion
+
+    namespace "com.offlineprotocol.offlinesuite"
+    defaultConfig {
+        applicationId interop ? "com.offlineprotocol.offlinesuite.interoptest" : "com.offlineprotocol.offlinesuite"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "0.1.0"
+    }
+    signingConfigs {
+        // Local development signing, like the Mac app's ad hoc signature.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled enableProguardInReleaseBuilds
+            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+    }
+    packaging {
+        jniLibs {
+            // The SDK's Rust library and JNA load from the extracted lib folder.
+            useLegacyPackaging true
+        }
+    }
+}
+
+// The JS bundle also imports the shared apps and packages, which live outside
+// the React Native root that the plugin tracks, so declare them as inputs or an
+// edit there would not rebuild the bundle.
+tasks.matching { it.name.startsWith("createBundle") && it.name.endsWith("JsAndAssets") }.configureEach {
+    inputs.dir("../../../../apps").withPropertyName("suiteApps")
+    inputs.dir("../../../../packages").withPropertyName("suitePackages")
+    inputs.dir("../../../shared").withPropertyName("suiteClientShared")
+    inputs.dir("../../../../../offline-protocol-sdk/bindings/react-native/src").withPropertyName("sdkSources")
+}
+
+dependencies {
+    implementation("com.facebook.react:react-android")
+    implementation("com.facebook.react:hermes-android")
+}

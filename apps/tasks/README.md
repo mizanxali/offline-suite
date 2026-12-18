@@ -126,6 +126,11 @@ npm run typecheck
 
 **iPhone 17 simulator** (`npm run ios:check`): Hermes `Intl.DateTimeFormat` with `timeZone` and `formatToParts` matches Node for every zone above, Notifee schedules, lists and cancels real trigger notifications, the compact date picker renders, and the full client launches with Tasks in the launcher.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** tasks added on each device appeared on the other.
+- **Android picker:** **Pick due date** opened Android's date dialog. Choosing 20 Dec set *Sun 20 Dec* on the phone, and it reached the Mac's task list and the Mac Calendar's Sunday at once.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

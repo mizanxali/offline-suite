@@ -165,6 +165,11 @@ npm run typecheck
 
 **Browser:** `tests/browser.mjs` (two linked profiles) publishes the sample wiki on A, shows it on B with the image arriving and a matching SHA-256, follows a link, shows a typed `<script>` as literal text in the preview, and keeps everything after a reload. `tests/share.mjs` (two unlinked profiles) shares from A by typed address, opens the site read-only on B with the image, shows A's v2 on B without any action, and keeps B on v2 with the "no longer in this reader space" banner after A removes B. Neither run had page errors.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** the sample wiki created on the phone appeared on the Mac. Version 1, published on the Mac, showed in the phone's reader. A page title edited on the phone reached the Mac, and version 2, published on the phone, was current on the Mac.
+- **Found and fixed:** Android's Back hides the keyboard without blurring the field, so the title (saved on blur) was lost. The mobile shell now blurs the focused field when the keyboard hides.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

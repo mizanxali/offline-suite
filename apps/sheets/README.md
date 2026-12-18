@@ -192,6 +192,10 @@ npm run typecheck
 
 **Browser** (`tests/browser.mjs`, two linked Chromium profiles): the sample sheet appears on B with the same total and bars. Typing in B2 on A updates both totals and redraws both charts. A formula entered on B appears on A, a self-reference shows `#CYCLE!`, a switch to a line chart reaches the other profile, and B reloads with the merged sheet, with no page or console errors.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** a value typed in B1 on the phone reached the Mac, and the Mac's `=B1*2` in C1 showed its result on the phone. The grid scrolled sideways to column J.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

@@ -111,6 +111,10 @@ npm run typecheck
 
 **Browser** (`tests/browser.mjs`, two linked Chromium profiles): A built and published a poll, B filled it in and double-clicked Submit, and A showed exactly 1 response with correct charts. A removed a question and published v2, and the v1 response showed it as "(removed later)". Everything survived a reload, with no page or console errors.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Offline submission:** the Mac's sample survey appeared on the phone. The phone submitted it with Wi-Fi off and showed *Saved on this phone*. After reconnecting, then disconnecting and reconnecting again, the Mac had exactly one response with the right choices and text. Keyboard avoidance kept the text field above the keyboard.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

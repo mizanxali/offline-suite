@@ -134,6 +134,11 @@ npm run typecheck
 
 **Builds:** the Mac app's smoke test checks a secure context, `getUserMedia` and a WebRTC loopback over local candidates under the page's content security policy, without opening a camera or microphone. An iPhone Release build with WebRTC is installed on an iPhone 16.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Calls:** audio calls connected in both directions. Mute on the phone showed *muted* on the Mac, hang-up from either side ended both, and both call logs recorded the calls. Video, camera switching and speaker routing are still to be checked.
+- **Found and fixed:** the first call from the phone asked for the microphone mid-ring and failed. The phone now asks for the microphone (and the camera for video) before ringing or answering.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

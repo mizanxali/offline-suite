@@ -3,6 +3,8 @@ import {
   AppState,
   KeyboardAvoidingView,
   PanResponder,
+  PermissionsAndroid,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -36,27 +38,63 @@ import { createPlace, createRoute, editText, movePlace, removeAnnotation, setPla
 import { pinColors, placeTitle, routeColors, routeTitle, type PinColor, type Place, type RouteLine } from '../shared/schema';
 import { byLabel, computePlan, describePoint, endFor, planTitle, poiDetail, type End, type Plan, type Selection } from '../shared/plan';
 import { syncLabel, useAnnotations, useLiveLocation, useSharedText, type Annotations, type Live, type Locator } from '../shared/useMaps';
+import { deviceNoun } from '@suite/ui/native';
 
-// Device position from Core Location (@react-native-community/geolocation).
-// It works without a network: GPS needs only the sky, and Wi-Fi positioning
-// uses Apple's on-device cache where it has one. Permission is When In Use,
-// asked the first time live location starts. Watching stops when sharing ends.
+// Device position from @react-native-community/geolocation: Core Location on
+// iPhone, Android's location manager on Android. It works without a network:
+// GPS needs only the sky, and Wi-Fi positioning uses the OS's on-device cache
+// where it has one. Permission is When In Use (while using the app), asked the
+// first time live location starts. Watching stops when sharing ends.
+const LOCATION_OFF =
+  'Location access is off for Offline Suite. Turn it on in Settings, or tap the map to share a spot instead.';
+
+// True while Android's location permission dialog is up. The dialog pauses
+// the activity, which would otherwise read as leaving the app and end sharing.
+let askingLocation = false;
+
 const phoneLocator: Locator = {
   watch(onPos, onError) {
     Geolocation.setRNConfiguration({ skipPermissionRequests: false, authorizationLevel: 'whenInUse', enableBackgroundLocationUpdates: false });
-    const id = Geolocation.watchPosition(
-      (pos) => onPos({ lat: pos.coords.latitude, lon: pos.coords.longitude }, pos.coords.accuracy ?? null),
-      (e) =>
-        onError(
-          e.code === e.PERMISSION_DENIED
-            ? 'Location access is off for Offline Suite. Turn it on in Settings, or tap the map to share a spot instead.'
-            : 'No position from this iPhone yet. Tap the map to share a spot instead.',
-        ),
-      { enableHighAccuracy: true, distanceFilter: 5, maximumAge: 10_000, timeout: 30_000 },
-    );
-    return () => Geolocation.clearWatch(id);
+    // Android: ask first and watch once granted. Watching straight away fails
+    // while the permission dialog is still up.
+    if (Platform.OS === 'android') {
+      let stop: (() => void) | null = null;
+      let ended = false;
+      askingLocation = true;
+      void PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION)
+        .finally(() => {
+          askingLocation = false;
+        })
+        .then(
+          (r) => {
+            if (ended) return;
+            if (r === PermissionsAndroid.RESULTS.GRANTED) stop = watchNow(onPos, onError);
+            else onError(LOCATION_OFF);
+          },
+          () => onError(LOCATION_OFF),
+        );
+      return () => {
+        ended = true;
+        stop?.();
+      };
+    }
+    return watchNow(onPos, onError);
   },
 };
+
+function watchNow(onPos: Parameters<Locator['watch']>[0], onError: Parameters<Locator['watch']>[1]) {
+  const id = Geolocation.watchPosition(
+    (pos) => onPos({ lat: pos.coords.latitude, lon: pos.coords.longitude }, pos.coords.accuracy ?? null),
+    (e) =>
+      onError(
+        e.code === e.PERMISSION_DENIED
+          ? LOCATION_OFF
+          : `No position from this ${deviceNoun} yet. Tap the map to share a spot instead.`,
+      ),
+    { enableHighAccuracy: true, distanceFilter: 5, maximumAge: 10_000, timeout: 30_000 },
+  );
+  return () => Geolocation.clearWatch(id);
+}
 
 export default function MapsPhone({ workspace, onClose }: AppProps) {
   const state = useWorkspace(workspace);
@@ -64,7 +102,7 @@ export default function MapsPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Maps keeps saved places and routes in the workspace you share with your Mac. Open Devices and scan the
             Mac’s link code, then come back.
@@ -152,7 +190,7 @@ function MapScreen({ w, space }: { w: Workspace; space: string }) {
   liveRef.current = live;
   useEffect(() => {
     const sub = AppState.addEventListener('change', (v) => {
-      if (v !== 'active') {
+      if (v !== 'active' && !askingLocation) {
         void flushPending();
         // The listener closes in the background, so stop telling others where we are.
         if (liveRef.current.sharing) liveRef.current.stop();
@@ -895,7 +933,7 @@ function Lists({
           </Pressable>
         ))
       ) : (
-        <Text style={s.muted}>Select a place and choose Directions to find a walking route on this iPhone.</Text>
+        <Text style={s.muted}>Select a place and choose Directions to find a walking route on this {deviceNoun}.</Text>
       )}
     </View>
   );
@@ -1074,7 +1112,7 @@ function Planner({
               {formatWalk(result.route.meters)} · {formatDistance(result.route.meters)}
             </Text>
           </View>
-          <Text style={s.small}>Calculated on this iPhone from the bundled street data. No traffic, closures or elevation.</Text>
+          <Text style={s.small}>Calculated on this {deviceNoun} from the bundled street data. No traffic, closures or elevation.</Text>
           <Btn text="Save route" press={save} />
         </>
       )}
@@ -1114,7 +1152,7 @@ function LivePanel({
           <Text style={s.small}>
             {live.mine
               ? live.mine.source === 'gps'
-                ? `Your position from this iPhone${live.mine.acc ? `, ±${Math.round(live.mine.acc)} m` : ''}${away(live.mine.pos)}`
+                ? `Your position from this ${deviceNoun}${live.mine.acc ? `, ±${Math.round(live.mine.acc)} m` : ''}${away(live.mine.pos)}`
                 : `A spot you chose${away(live.mine.pos)}`
               : live.problem
                 ? 'Tap the map where you are.'

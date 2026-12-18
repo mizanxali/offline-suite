@@ -19,6 +19,7 @@
     "clients/*/*.ts",
     "clients/*/*.tsx",
     "packages/*/*.ts",
+    "packages/*/*.tsx",
     "apps/*/web/**/*.tsx",
     "apps/*/ios/**/*.tsx",
     "apps/*/shared/**/*.ts",

@@ -163,6 +163,11 @@ npm run typecheck
 
 **iPhone 17 simulator** (`npm run ios:check`): Hermes `Intl.DateTimeFormat` with `timeZone`, `hourCycle: 'h23'` and `formatToParts` gives the same `toInstant`, `wallIn` and `offsetMinutes` results as Node for London, New York (spring gap and repeated hour), Kolkata, Auckland and Tokyo.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** an event created on the phone reached the Mac with its reminder line. Its start came from Android's time dialog (**Pick Starts**) and its end was typed. Moving it an hour on the Mac (arrow keys) moved it on the phone, and the day view's nested scroll worked.
+- **Seen on both platforms:** the day heading repeats the weekday (*Fri, Fri 18 Dec* on the phone, *Friday, Fri 18 Dec 2026* on the Mac).
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

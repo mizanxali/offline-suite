@@ -15,6 +15,7 @@ import { palette as p, useWorkspace } from '@suite/ui';
 import { connection, saveLabel, useDocSession, useDocuments } from '../shared/hooks';
 import { displayTitle } from '../shared/store';
 import { UNTITLED } from '../shared/schema';
+import { deviceNoun } from '@suite/ui/native';
 
 function Button({
   text,
@@ -50,7 +51,7 @@ export default function Docs({ workspace, onClose }: AppProps) {
       <View style={s.page}>
         <Text style={s.title}>Docs</Text>
         <Text style={s.body}>
-          Documents live in your workspace. Link this iPhone to your Mac from Devices first.
+          Documents live in your workspace. Link this {deviceNoun} to your Mac from Devices first.
         </Text>
         <Button text="Back" press={onClose} />
       </View>

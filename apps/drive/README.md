@@ -153,6 +153,11 @@ npm run typecheck
 
 **Builds:** the Mac app's smoke test (`npm run mac:smoke`) checks that a blob PDF is drawn in a frame and that frames of other pages stay blocked. The iPhone client builds with the Files picker and Quick Look modules and launches in the iPhone 17 simulator.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Android → Mac:** a new text file, and a PDF picked in Android's document picker, appeared on the Mac. The picker hands out `content://` URIs, so the copy goes through `pickedPaths`.
+- **Mac → Android:** a PDF uploaded on the Mac was listed as *Available from a connected device*. **Download** fetched it, **Open** showed it in Android's PDF viewer, and **Share** opened Android's chooser with the file.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

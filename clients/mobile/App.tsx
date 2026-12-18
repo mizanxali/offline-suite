@@ -9,10 +9,11 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   AppState,
+  Keyboard,
+  Platform,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, CameraType } from 'react-native-camera-kit';
-import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import QRCode from 'react-native-qrcode-svg';
 import {
   StickyNote,
@@ -42,6 +43,7 @@ import { openPhone, type PhoneRuntime } from './runtime';
 import { modules } from './registry';
 import { AssetPicker } from './AssetPicker';
 import { notifications } from '@suite/notifications';
+import { DialogHost, deviceNoun, requestCamera } from '@suite/ui/native';
 import { routeIntegration } from '../shared/handoffs';
 import { useIncomingRing, type IncomingRing } from '../shared/rings';
 
@@ -148,7 +150,7 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
       });
   };
   const camera = async () => {
-    if ((await request(PERMISSIONS.IOS.CAMERA)) === RESULTS.GRANTED) setScan(true);
+    if (await requestCamera()) setScan(true);
     else w.report('Allow camera access in Settings or paste the code.');
   };
   return (
@@ -156,7 +158,7 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
       <View style={s.panel}>
         <Text style={s.head}>Connect over Wi-Fi</Text>
         <Text style={s.body}>
-          The Mac app finds this iPhone automatically. Keep both devices on the same Wi-Fi. For a browser, show a dial code first.
+          The Mac app finds this {deviceNoun} automatically. Keep both devices on the same Wi-Fi. For a browser, show a dial code first.
         </Text>
         {dial ? (
           <>
@@ -187,7 +189,7 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
       </View>
       {!state.space ? (
         <View style={s.panel}>
-          <Text style={s.head}>Link this iPhone</Text>
+          <Text style={s.head}>Link this {deviceNoun}</Text>
           <Text style={s.body}>
             On Mac, create a link code. Scan it here to join the same workspace.
           </Text>
@@ -230,7 +232,7 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
           <Text style={s.head}>Linked devices</Text>
           {state.devices.map((id) => (
             <View key={id} style={s.row}>
-              <Text style={s.body}>{id === state.address ? 'This iPhone' : short(id)}</Text>
+              <Text style={s.body}>{id === state.address ? `This ${deviceNoun}` : short(id)}</Text>
               {id !== state.address && (
                 <Button
                   text="Unlink"
@@ -250,7 +252,7 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
           ))}
         </View>
       )}
-      <Text style={s.body}>This iPhone · {short(state.address)}</Text>
+      <Text style={s.body}>This {deviceNoun} · {short(state.address)}</Text>
     </>
   );
 }
@@ -400,6 +402,16 @@ export default function App() {
   const [runtime, set] = useState<PhoneRuntime>(),
     [failed, fail] = useState('');
   useEffect(() => {
+    // Android's Back hides the keyboard but leaves the field focused, so
+    // screens that save on blur (titles, notes, Docs, Slides) would keep an
+    // edit unsaved. End editing when the keyboard goes away, as iOS does.
+    if (Platform.OS !== 'android') return;
+    const sub = Keyboard.addListener('keyboardDidHide', () =>
+      TextInput.State.currentlyFocusedInput()?.blur(),
+    );
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
     boot ??= openPhone();
     void boot.then(set, () => fail('Close the app and reopen it to retry secure storage.'));
   }, []);
@@ -412,6 +424,8 @@ export default function App() {
           <Text>{failed ? 'Workspace unavailable. ' + failed : 'Opening local workspace…'}</Text>
         </SafeAreaView>
       )}
+      {/* Android's text prompts and action sheets (iOS uses native ones). */}
+      <DialogHost />
     </SafeAreaProvider>
   );
 }

@@ -1,0 +1,13 @@
+<resources>
+
+    <!-- The screens are drawn light only, as on iPhone, so the theme ignores
+         the system's dark mode and asks for dark status and navigation bar icons. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+</resources>

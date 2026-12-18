@@ -63,6 +63,7 @@ import {
 } from '../shared/tasks';
 import { syncLabel, useSharedText, useTasks, type Tasks } from '../shared/useTasks';
 import WallPicker from './WallPicker';
+import { deviceNoun } from '@suite/ui/native';
 
 const ACCENT = '#1966c6';
 const doc = (id: string) => 'tasks.task.' + id;
@@ -73,7 +74,7 @@ export default function TasksPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Tasks are stored in the workspace you share with your Mac. Open Devices and scan the
             Mac’s link code, then come back.

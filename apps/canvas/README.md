@@ -133,6 +133,10 @@ npm run typecheck
 
 **Browser** (`tests/browser.mjs`, two linked Chromium profiles): while A's mouse is still down, B shows one preview path and "Another device is drawing". After release, B holds the identical durable path. A rectangle and arrow arrive, B's sticky note text reaches A, A's eraser removes a stroke on B, and B reloads with everything intact, with no page or console errors.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Live:** red strokes drawn on the phone appeared on the Mac, and a blue stroke dragged on the Mac appeared on the phone.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

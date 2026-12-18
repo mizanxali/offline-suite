@@ -149,6 +149,11 @@ npm run typecheck
 
 **Browser** (`tests/browser.mjs`, two linked Chromium profiles over the SDK's BroadcastChannel tab transport): an open editor on B took in A's rename and kept its own number, and both profiles ended with Josephine March and `+1 555 0199`. B's picker told apart two "Alex Kim" cards and handed over the right address. A photo set on A was fetched and shown on B. Everything survived a reload, with no page or console errors. Two tabs on one origin cannot be separated, so the offline part is covered by the replica tests.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** a contact created on the phone appeared on the Mac.
+- **Field merge:** with the phone's Wi-Fi off, the Mac renamed the contact and the phone changed its number. About 4 s after reconnecting, both showed *Ada Lovelace* with the new number.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

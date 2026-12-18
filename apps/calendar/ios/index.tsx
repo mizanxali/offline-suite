@@ -52,6 +52,7 @@ import {
 } from '../shared/time';
 import ContactPicker from '../../contacts/ios/ContactPicker';
 import WallPicker from '../../tasks/ios/WallPicker';
+import { deviceNoun } from '@suite/ui/native';
 
 const ACCENT = '#d05246';
 const SOFT = '#fbe9e6';
@@ -64,7 +65,7 @@ export default function CalendarPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Your calendar is stored in the workspace you share with your Mac. Open Devices and scan
             the Mac’s link code, then come back.
@@ -274,7 +275,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
             <Text style={s.muted}>{whenLabel(e.when, cal.viewZone).primary}</Text>
           </Pressable>
         ))}
-      <Text style={s.head}>Reminders on this iPhone</Text>
+      <Text style={s.head}>Reminders on this {deviceNoun}</Text>
       {cal.reminders.length === 0 ? (
         <Text style={s.muted}>No upcoming reminders.</Text>
       ) : (
@@ -284,7 +285,7 @@ function Home({ w, space }: { w: Workspace; space: string }) {
           </Text>
         ))
       )}
-      <Text style={s.small}>Reminders show while Calendar is open on this iPhone.</Text>
+      <Text style={s.small}>Reminders show while Calendar is open on this {deviceNoun}.</Text>
     </ScrollView>
   );
 }
@@ -548,7 +549,7 @@ function EventScreen({
         {label.secondary && <Text style={s.muted}>{label.secondary}</Text>}
         <Text style={s.muted}>
           {reminder
-            ? `Reminder on this iPhone at ${wallIn(reminder.fireAt, zone).replace('T', ' ')}`
+            ? `Reminder on this ${deviceNoun} at ${wallIn(reminder.fireAt, zone).replace('T', ' ')}`
             : ev.reminder < 0
               ? 'No reminder'
               : 'Reminder time has passed'}

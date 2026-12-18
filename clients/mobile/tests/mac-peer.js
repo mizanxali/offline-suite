@@ -1,11 +1,13 @@
-// Separate simulator-only entry point. Never imported in the shipping client.
+// Separate test-only entry point (iPhone simulator, Android phone). Never imported in the shipping client.
 import React from 'react';
-import { AppRegistry, Text } from 'react-native';
+import { AppRegistry, Platform, Text } from 'react-native';
 import FS from 'react-native-fs';
 import { openPhone } from '../runtime';
 import { readPad, savePad } from '@suite/workspace';
 
-const dir = FS.DocumentDirectoryPath;
+// Android: the app's external files folder, which adb can write without run-as.
+const dir = Platform.OS === 'android' ? FS.ExternalDirectoryPath : FS.DocumentDirectoryPath;
+const reply = 'From Mac and ' + (Platform.OS === 'android' ? 'Android' : 'iPhone');
 const note = (s) => FS.writeFile(dir + '/stage', s, 'utf8');
 let stage = 'startup';
 async function check() {
@@ -32,7 +34,7 @@ async function check() {
   await until(async () => (await readPad(w.data, space)) === 'From Mac');
   stage = 'send';
   await note(stage);
-  await savePad(w.data, space, 'From Mac', 'From Mac and iPhone');
+  await savePad(w.data, space, 'From Mac', reply);
   await note('saved');
 }
 function Test() {

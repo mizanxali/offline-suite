@@ -175,6 +175,10 @@ npm run typecheck
 
 **Browser** (`tests/browser.mjs`, two linked Chromium profiles): A builds a deck and B sees it. B edits a title and A's thumbnail updates. A adds an image and B shows the same bytes. A presents with no notes in the audience view, B's **Next** moves A, A's arrow key moves B, and Esc ends the show. B reloads with the deck and cached image, with no page or console errors. The Drive and Photos picker is checked by `tests/picker.mjs` at the root.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** a deck created and renamed on the phone, with a second slide, appeared on the Mac. A title and the sample image added on the Mac appeared on the phone, and the full-screen presentation drew both.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

@@ -69,6 +69,7 @@ import {
   useRemote,
   useSharedText,
 } from '../shared/useSlides';
+import { deviceNoun, isIOS } from '@suite/ui/native';
 
 // iPhone screen: decks, slide editing (titles, text boxes, notes, example
 // images, images shared from Drive or Photos), a remote control for a
@@ -99,7 +100,7 @@ export default function SlidesPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Slides keeps decks in the workspace you share with your Mac. Open Devices and scan the Mac’s link code, then
             come back to edit decks and use this phone as a remote.
@@ -445,9 +446,12 @@ function SlideScreen({
           <Btn quiet text="Example image (sample)" disabled={full} press={() => void example()}>
             <ImagePlus color={ACCENT} size={16} />
           </Btn>
-          <Btn quiet text={importing ? 'Hide imports' : 'Image from Files'} disabled={full} press={() => setImporting(!importing)}>
-            <ImagePlus color={ACCENT} size={16} />
-          </Btn>
+          {/* The Slides Import folder is reached through the iPhone Files app; Android has no view of it. */}
+          {isIOS && (
+            <Btn quiet text={importing ? 'Hide imports' : 'Image from Files'} disabled={full} press={() => setImporting(!importing)}>
+              <ImagePlus color={ACCENT} size={16} />
+            </Btn>
+          )}
         </View>
         {importing && !full && (
           <ImportList

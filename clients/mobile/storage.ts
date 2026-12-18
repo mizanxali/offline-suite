@@ -1,8 +1,9 @@
 import type { DataStore } from '@offline-protocol/mesh-sdk';
 import { fromByteArray, toByteArray, type Storage } from '@suite/workspace/files';
 import FS from 'react-native-fs';
+import { appSupportDir } from '@suite/ui/native';
 export function phoneStorage(data: DataStore): Storage {
-  const base = FS.LibraryDirectoryPath + '/Application Support/SuiteAssets/';
+  const base = appSupportDir + '/SuiteAssets/';
   return {
     hash: (bytes) => data.attachmentHash(fromByteArray(bytes)),
     provide: (s, p, h, bytes) => data.provideAttachment(s, p, h, fromByteArray(bytes)),

@@ -1,4 +1,5 @@
-import { Image, Share } from 'react-native';
+import { Image } from 'react-native';
+import { shareFile } from '@suite/ui/native';
 import FS from 'react-native-fs';
 import ImageResizer from '@bam.tech/react-native-image-resizer';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -136,5 +137,5 @@ export async function shareImage(bytes: Uint8Array, hash: string, mime: string, 
   await FS.mkdir(shareDir);
   const path = `${shareDir}/${hash.slice(0, 16)}${extFor(mime)}`;
   if (!(await FS.exists(path))) await FS.writeFile(path, fromByteArray(bytes), 'base64');
-  await Share.share({ url: 'file://' + path, title });
+  await shareFile(path, title, mime);
 }

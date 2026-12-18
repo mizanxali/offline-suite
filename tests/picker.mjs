@@ -3,7 +3,7 @@
 // profile. Uses a running dev server and fresh profiles:
 //   node tests/picker.mjs [http://localhost:5173/]
 // Set SHOT=/path/prefix to save screenshots. Covers the web shell only. The
-// iPhone sheet (clients/ios/AssetPicker.tsx) is type-checked, not run.
+// iPhone sheet (clients/mobile/AssetPicker.tsx) is type-checked, not run.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 

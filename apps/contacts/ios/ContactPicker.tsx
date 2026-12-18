@@ -7,6 +7,7 @@ import { selectionFor, type ContactChoice, type ContactSelected } from '../share
 import { useAvatar } from '../shared/useContacts';
 import { useContactChoices } from '../shared/usePicker';
 import { initials, shortAddress, tint } from '../shared/schema';
+import { deviceNoun } from '@suite/ui/native';
 
 // The contact picker for Chat, Mail, Meet and Calendar on iPhone.
 //
@@ -72,7 +73,7 @@ export default function ContactPicker({
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {!space ? (
-          <Text style={s.muted}>Link this iPhone to your workspace to use contacts.</Text>
+          <Text style={s.muted}>Link this {deviceNoun} to your workspace to use contacts.</Text>
         ) : !ready ? (
           <Text style={s.muted}>Opening contacts…</Text>
         ) : !choices.length ? (

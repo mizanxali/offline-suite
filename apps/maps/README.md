@@ -123,6 +123,12 @@ npm run typecheck
 
 **Builds:** the Mac app's smoke test checks that the page's geolocation is the host's Core Location bridge, without asking for permission. The iPhone client builds with the geolocation module and launches in the iPhone 17 simulator.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Sync:** the bundled map drew on the phone. A pin dropped by long press and renamed on the phone reached the Mac, and a pin saved on the Mac reached the phone.
+- **Live location:** the phone asked for location once and started sharing. A spot set with **Set my position on the map** showed on the Mac as a live dot. No GPS fix arrived indoors within a minute, so a real position is still to be checked.
+- **Found and fixed:** the permission dialog pauses the activity, which read as leaving the app and ended the first share. The locator now asks before watching and ignores that pause.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

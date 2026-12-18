@@ -33,6 +33,7 @@ import { MAX_TEXT, isAddress } from '../shared/protocol';
 import { conversationTitle, type Conversation, type Member, type Message } from '../shared/schema';
 import type { ChatStore } from '../shared/store';
 import { deliveryLabel, preview, timeLabel, typingLine, useChatStore, useDraft, useSelection } from '../shared/useChat';
+import { deviceNoun } from '@suite/ui/native';
 
 const ACCENT = '#168060';
 const SOFT = '#e3f2ec';
@@ -70,7 +71,7 @@ export default function ChatPhone({ workspace, onClose }: AppProps) {
       </Text>
       {!state.space && (
         <Text style={s.note}>
-          This iPhone has no personal workspace yet. Chat still works: conversations are kept on this iPhone only.
+          This {deviceNoun} has no personal workspace yet. Chat still works: conversations are kept on this {deviceNoun} only.
         </Text>
       )}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 18 }}>
@@ -104,7 +105,7 @@ export default function ChatPhone({ workspace, onClose }: AppProps) {
           );
         })}
         <View style={[s.panel, { margin: 14 }]}>
-          <Text style={s.small}>Your chat address. Share it so someone can message this iPhone.</Text>
+          <Text style={s.small}>Your chat address. Share it so someone can message this {deviceNoun}.</Text>
           <Text selectable style={s.code}>
             {state.address}
           </Text>
@@ -174,7 +175,7 @@ function NewChat({
   const [address, setAddress] = useState('');
   const trimmed = address.trim();
   const problem =
-    !trimmed ? null : trimmed === store.me ? 'That is this iPhone.' : !isAddress(trimmed) ? 'Not a chat address. It starts with off1.' : null;
+    !trimmed ? null : trimmed === store.me ? `That is this ${deviceNoun}.` : !isAddress(trimmed) ? 'Not a chat address. It starts with off1.' : null;
   if (picking)
     return (
       <ContactPicker
@@ -204,7 +205,7 @@ function NewChat({
           </Pressable>
         }
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }} keyboardShouldPersistTaps="handled">
           <Pressable accessibilityRole="button" style={s.button} onPress={() => setPicking(true)}>
             <BookUser size={16} color="white" />
@@ -310,7 +311,7 @@ function Thread({ store, conv, back }: { store: ChatStore; conv: Conversation; b
       ? conv.members.map(label).join(', ')
       : `${shortAddress(conv.members[0]?.address ?? '')} · ${store.reachable(conv) ? 'in reach' : 'messages wait'}`;
   const remove = () =>
-    Alert.alert('Delete conversation?', `Removes the conversation with ${title} from this iPhone. The other side keeps its copy.`, [
+    Alert.alert('Delete conversation?', `Removes the conversation with ${title} from this ${deviceNoun}. The other side keeps its copy.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => void store.deleteConversation(conv.id).then(back) },
     ]);
@@ -327,7 +328,7 @@ function Thread({ store, conv, back }: { store: ChatStore; conv: Conversation; b
           </Pressable>
         }
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={60}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={60}>
         <ScrollView
           ref={scroll}
           style={{ flex: 1, backgroundColor: '#fbfcfa' }}
@@ -403,7 +404,7 @@ function Bubble({ store, m, showSender, reply }: { store: ChatStore; m: Message;
       {m.re ? (
         <View style={s.quote}>
           <Text style={s.small} numberOfLines={2}>
-            {quoted ? `${quoted.mine ? 'You' : store.label(quoted.from)}: ${quoted.text}` : 'A message not on this iPhone'}
+            {quoted ? `${quoted.mine ? 'You' : store.label(quoted.from)}: ${quoted.text}` : `A message not on this ${deviceNoun}`}
           </Text>
         </View>
       ) : null}

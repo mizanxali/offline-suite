@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Camera, type CameraApi } from 'react-native-camera-kit';
-import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
+import { deviceNoun, isIOS, promptText, requestCamera } from '@suite/ui/native';
 import FS from 'react-native-fs';
 import {
   Camera as CameraIcon,
@@ -72,7 +72,7 @@ export default function PhotosPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Photos are shared through the workspace you link with your Mac. Open Devices and scan
             the Mac’s link code, then come back.
@@ -141,20 +141,15 @@ function Board({ w, space }: { w: Workspace; space: string }) {
   }, [open, openPhoto, state.ready]);
 
   const newAlbum = (photoIds: string[] = []) =>
-    new Promise<string | null>((resolve) =>
-      Alert.prompt('New album', 'Name the album', [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
-        {
-          text: 'Create',
-          onPress: (name?: string) =>
-            createAlbum(w.data, space, name || 'New album', photoIds)
-              .then((doc) => resolve(doc.slice('photos.album.'.length)))
-              .catch(() => {
-                w.report('Could not create the album.');
-                resolve(null);
-              }),
-        },
-      ]),
+    promptText('New album', 'Name the album', '', 'Create').then((name) =>
+      name === null
+        ? null
+        : createAlbum(w.data, space, name || 'New album', photoIds)
+            .then((doc) => doc.slice('photos.album.'.length))
+            .catch(() => {
+              w.report('Could not create the album.');
+              return null;
+            }),
     );
 
   const [importing, setImporting] = useState(false);
@@ -187,8 +182,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
   };
 
   const startCamera = async () => {
-    const result = await request(PERMISSIONS.IOS.CAMERA);
-    if (result === RESULTS.GRANTED) setCamera(true);
+    if (await requestCamera()) setCamera(true);
     else w.report('Allow camera access in Settings to take photos.');
   };
 
@@ -489,7 +483,7 @@ function Viewer({
           </View>
           {!kept && library.keepNote(photo.id) && <Text style={s.tiny}>{library.keepNote(photo.id)}</Text>}
           <Text style={s.tiny}>
-            {holders.length ? 'Held by ' + holders.map((h) => (h === self ? 'this iPhone' : name(h))).join(', ') : 'No device has recorded the original yet.'}
+            {holders.length ? 'Held by ' + holders.map((h) => (h === self ? `this ${deviceNoun}` : name(h))).join(', ') : 'No device has recorded the original yet.'}
           </Text>
         </View>
         <View style={[s.panel, { marginHorizontal: 12 }]}>
@@ -512,7 +506,7 @@ function Viewer({
         </View>
         <View style={[s.panel, { margin: 12 }]}>
           <Btn
-            text="Save to Photos or share"
+            text={isIOS ? 'Save to Photos or share' : 'Share'}
             quiet
             disabled={!photo.original || original.status !== 'local'}
             icon={<Download size={16} color={p.accent} />}

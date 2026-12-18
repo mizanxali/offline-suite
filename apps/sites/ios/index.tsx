@@ -34,6 +34,7 @@ import { IMAGE_MIMES, isImageMime, pageDoc, type Page, type SiteInfo } from '../
 import type { SiteModel, SiteState } from '../shared/site';
 import { setPageMeta } from '../shared/store';
 import { arrange } from '../shared/tree';
+import { deviceNoun } from '@suite/ui/native';
 
 // iPhone screen. Reading the published site is the main job here: it works
 // with the publishing Mac away once the release and its images are on the
@@ -55,7 +56,7 @@ export default function SitesPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Sites are shared through the workspace you link with your Mac. Open Devices and scan the
             Mac’s link code, then come back.
@@ -792,7 +793,7 @@ function PageEditor({
           ? 'Saving…'
           : body.save === 'error'
             ? 'Not saved'
-            : 'Saved on this iPhone'}
+            : `Saved on this ${deviceNoun}`}
       </Text>
       {body.tooLong && <Text style={s.error}>Pages are limited to 8,000 characters.</Text>}
       <View style={[s.row, { marginTop: 8 }]}>

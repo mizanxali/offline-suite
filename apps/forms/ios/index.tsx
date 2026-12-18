@@ -14,6 +14,7 @@ import { palette as p, useWorkspace } from '@suite/ui';
 import { describeSubmission, summarize, type QuestionSummary } from '../shared/forms';
 import { displayTitle, KINDS, LIMITS, type Form } from '../shared/schema';
 import { syncLabel, useFill, useForms, useSubmissions, when, type FormsState } from '../shared/useForms';
+import { deviceNoun } from '@suite/ui/native';
 
 // iPhone screen. The phone is the main place people fill in forms, so it
 // offers filling in and results. Building and editing forms is on the Mac.
@@ -26,7 +27,7 @@ export default function FormsPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Forms live in the workspace you share with your Mac. Open Devices and scan the Mac’s link code, then
             come back.
@@ -160,7 +161,7 @@ function Fill({ w, space, form, results }: { w: Workspace; space: string; form: 
         <View style={s.panel}>
           <Text style={s.head}>Response recorded</Text>
           <Text style={s.muted}>
-            Saved on this iPhone against version {fill.submittedVersion}. {syncLabel(state)}. It is counted once,
+            Saved on this {deviceNoun} against version {fill.submittedVersion}. {syncLabel(state)}. It is counted once,
             however many times it syncs.
           </Text>
           <Btn text="Submit another response" press={fill.another} />

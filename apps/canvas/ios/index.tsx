@@ -31,6 +31,7 @@ import {
 } from 'lucide-react-native';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { palette as p, useWorkspace } from '@suite/ui';
+import { promptText, deviceNoun } from '@suite/ui/native';
 import {
   HOME,
   fitView,
@@ -79,7 +80,7 @@ export default function CanvasPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Canvas keeps boards in the workspace you share with your Mac. Open Devices and scan the Mac’s link
             code, then come back.
@@ -140,12 +141,10 @@ function Boards({ w, space }: { w: Workspace; space: string }) {
       {
         text: 'Rename',
         onPress: () =>
-          Alert.prompt(
-            'Rename board',
-            undefined,
-            (title) => void rename(b.id, b.title, title ?? ''),
-            'plain-text',
-            b.title,
+          void promptText('Rename board', undefined, b.title).then(
+            (title) => {
+              if (title !== null) void rename(b.id, b.title, title);
+            },
           ),
       },
       {

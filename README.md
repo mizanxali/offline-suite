@@ -1,10 +1,10 @@
 # Offline Suite
 
-**17 productivity apps for macOS, iPhone and the web that work with no internet.**
+**17 productivity apps for macOS, iPhone, Android and the web that work with no internet.**
 
 Offline Suite is a local-first productivity suite built on the [Offline Protocol SDK](../offline-protocol-sdk/README.md). Your devices talk to each other directly over local Wi-Fi, with no server in between. Take a picture on the phone and open it on the Mac. Submit a form and watch a spreadsheet change. Disconnect the devices from each other, edit the same document on both, then bring them back together and see both edits survive.
 
-Every app runs in the native Mac app, in the iPhone app and in a browser. Each one is tested against the real SDK engine with simulated devices going offline, editing and reconnecting. Keep and Docs have also been run on a MacBook and a physical iPhone. The checks on real devices that are still to run are listed under [Open work](#open-work).
+Every app runs in the native Mac app, in the phone app (one React Native client for iPhone and Android) and in a browser. Each one is tested against the real SDK engine with simulated devices going offline, editing and reconnecting. Keep and Docs have also been run on a MacBook and a physical iPhone, and all 17 apps have been run between a MacBook and a physical Android phone. The checks on real devices that are still to run are listed under [Open work](#open-work).
 
 [Apps](#apps) · [Getting started](#getting-started) · [Architecture](#architecture) · [Sync rules](#sync-rules) · [Testing](#testing) · [Repository layout](#repository-layout) · [Developer guide](DEVELOPMENT.md) · [Open work](#open-work)
 
@@ -22,7 +22,7 @@ Every app runs in the native Mac app, in the iPhone app and in a browser. Each o
 | [Drive](apps/drive/README.md) | Folders and files with previews, version history and per-file availability | Google Drive |
 | [Photos](apps/photos/README.md) | Camera capture and import, a gallery, albums, thumbnails and originals on demand | Google Photos |
 | [Sheets](apps/sheets/README.md) | A grid with formulas, charts and a live table of form responses | Google Sheets |
-| [Slides](apps/slides/README.md) | Decks with a full-screen presenter and an iPhone remote | Google Slides |
+| [Slides](apps/slides/README.md) | Decks with a full-screen presenter and a phone remote | Google Slides |
 | [Canvas](apps/canvas/README.md) | A shared whiteboard with live stroke previews and sticky notes | Google Drawings |
 | [Mail](apps/mail/README.md) | Letters between devices with an outbox, threads and attachments | Gmail |
 | [Sites](apps/sites/README.md) | A small wiki with versioned publishing and read-only sharing | Google Sites |
@@ -40,7 +40,7 @@ These are original apps with their own design. The products in the last column o
 | --- | --- |
 | Same Wi-Fi, router disconnected from the internet, cellular off | Both apps run locally. The devices exchange edits, files and messages directly. This is the main setup. |
 | Devices completely out of contact | Each device edits its local copy and opens cached files. Changes reconcile after a link returns. Calls and live pointers stop. Files held only by the other device stay unavailable until it is back. |
-| Bluetooth only | Not used. The SDK has Bluetooth LE bridges for small edits and messages, but the suite keeps Bluetooth off on the iPhone, and it starts on the Mac only on request. |
+| Bluetooth only | Not used. The SDK has Bluetooth LE bridges for small edits and messages, but the suite keeps Bluetooth off on the phones, and it starts on the Mac only on request. |
 
 The suite needs no hosted sync backend. The application, fonts, icons and dependencies are bundled or cached in advance. Maps ships with a local region pack, and AI uses the model already on the Mac.
 
@@ -54,22 +54,23 @@ parent/
 └── offline-g-suite/         this repository
 ```
 
-You need an Apple Silicon Mac with Xcode, Node with npm 11, Rust and Cargo, `uv`, and CocoaPods for the iPhone. All three clients use the SDK's sources from the sibling checkout, including device-linking APIs that are not in a published release yet. The web client also needs the SDK's generated WebAssembly build, and the iPhone needs its generated Swift bridge and `xcframework`. If they are missing or out of date, follow the SDK's [build instructions](../offline-protocol-sdk/README.md#building-the-sdk).
+You need an Apple Silicon Mac with Xcode, Node with npm 11, Rust and Cargo, `uv`, CocoaPods for the iPhone, and JDK 17 with the Android SDK and NDK for Android. All three clients use the SDK's sources from the sibling checkout, including device-linking APIs that are not in a published release yet. The web client also needs the SDK's generated WebAssembly build, the iPhone needs its generated Swift bridge and `xcframework`, and Android needs its generated Kotlin bindings and `jniLibs`. If they are missing or out of date, follow the SDK's [build instructions](../offline-protocol-sdk/README.md#building-the-sdk).
 
 ```sh
 npm ci --ignore-scripts      # skips the sibling SDK package's prepare hook
 npm run dev                  # the browser client at http://localhost:5173
 npm run mac:build && npm run mac   # the native Mac app
-npm run ios:pods             # then build clients/ios/ios/OfflineSuite.xcworkspace in Xcode
+npm run ios:pods             # then build clients/mobile/ios/OfflineSuite.xcworkspace in Xcode
+npm run android:install      # build the Android release app and install it over adb
 ```
 
-In a browser, give each tab its own profile, such as `http://localhost:5173/?profile=keep-a`, so two tabs act as two devices. The full list of commands, the Mac and iPhone builds, and the shared API for apps are in the [developer guide](DEVELOPMENT.md).
+In a browser, give each tab its own profile, such as `http://localhost:5173/?profile=keep-a`, so two tabs act as two devices. The full list of commands, the Mac, iPhone and Android builds, and the shared API for apps are in the [developer guide](DEVELOPMENT.md).
 
 ### Connect two devices
 
-1. **Prepare the devices.** Launch the Mac app (or the browser client) and the iPhone app on the same Wi-Fi network. Grant Local Network access on both and keep the iPhone app in the foreground.
-2. **Find each other.** The Mac app and the iPhone discover each other automatically over Bonjour. For a browser, the iPhone shows a dial code under **Devices → Show dial code**, and the browser scans it to open a WebRTC Direct connection.
-3. **Link once.** On the Mac, choose **Devices → Create link code**. On the iPhone, choose **Devices → Scan Mac code** and scan the one-time QR code, which expires in two minutes. Both devices then share one personal space.
+1. **Prepare the devices.** Launch the Mac app (or the browser client) and the phone app on the same Wi-Fi network. Grant Local Network access on the Mac and iPhone, or Nearby devices on Android, and keep the phone app in the foreground.
+2. **Find each other.** The Mac app and the phone discover each other automatically over Bonjour (DNS-SD on Android). For a browser, the phone shows a dial code under **Devices → Show dial code**, and the browser scans it to open a WebRTC Direct connection.
+3. **Link once.** On the Mac, choose **Devices → Create link code**. On the phone, choose **Devices → Scan Mac code** and scan the one-time QR code (or paste the copied code), which expires in two minutes. Both devices then share one personal space.
 4. **Check the result.** Both device lists show the same devices. Save a line in **Shared pad** on one device and it appears on the other. Relaunching the apps does not require linking again.
 
 Link codes control who joins your space. Never share, log or record usable codes. Two spaces created separately cannot be merged later, so create the space once and link every other device to it.
@@ -79,13 +80,13 @@ Link codes control who joins your space. Never share, log or record usable codes
 Each client profile runs one persistent SDK instance with its own identity. A person's devices are linked into one personal space, and every app uses that space through a shared workspace service.
 
 ```text
-MacBook                                            iPhone
+MacBook                                            iPhone or Android phone
 AppKit + bundled React UI                          React Native
 Python SDK + Keychain                              React Native SDK
          │                                                 │
-         └──────── Bonjour discovery and LAN TCP ───────────┘
+         └──────── Bonjour/DNS-SD discovery and LAN TCP ───┘
 
-Browser (optional) ───── WebRTC Direct ────── iPhone listener
+Browser (optional) ───── WebRTC Direct ────── phone listener
              Meet adds a separate media connection.
 ```
 
@@ -93,7 +94,7 @@ Browser (optional) ───── WebRTC Direct ────── iPhone liste
 | --- | --- |
 | macOS | A [native app](DEVELOPMENT.md#native-macos) with a Swift host, a bundled Python engine and the React screens. It keeps syncing while its window is closed. |
 | Web | A durable browser node in a secure context. The production build precaches the whole app, including the worker and WebAssembly, so it opens offline. Files use the browser's private file system (OPFS). |
-| iPhone | A React Native app with the SDK and every app's screen bundled, so it runs without a development server. It keeps a stable identity, asks for local network access and listens in the foreground. |
+| iPhone and Android | One React Native client (`clients/mobile`) with an Xcode project and a Gradle project. The SDK and every app's screen are bundled, so it runs without a development server. It keeps a stable identity, asks for local network access and listens in the foreground. |
 | Identity | A personal space for the user's own devices. Collaboration with other people uses direct encrypted sessions or group spaces. |
 | Data | A shared TypeScript service wraps the Python, browser and React Native document stores. Every call names its space. |
 | Files | Local storage indexed by SHA-256, shared by every app, with holder records so devices know who can serve which bytes. |
@@ -152,12 +153,12 @@ Each app is tested at several levels, and each README says which level covers wh
 | Pure logic and in-memory fixture | One simulated device with no networking or merging | `npx tsx --test apps/<slug>/tests/*.test.ts` |
 | Real SDK replicas | The SDK's WebAssembly engine behind real workspaces, linked over in-memory links that can go offline, restart and reconnect | Same command |
 | Browser | Two Chromium profiles with real browser SDK nodes on the dev server | `node apps/<slug>/tests/browser.mjs` with `npm run dev` running |
-| Native | The packaged Mac app, two Mac helpers over the LAN, and an iPhone simulator test app | `npm run mac:smoke`, `npm run mac:test`, `npm run mac:test:ios`, `npm run ios:check` |
-| Devices | A MacBook and a physical iPhone, with the internet uplink cut | By hand, recorded in each app's README |
+| Native | The packaged Mac app, two Mac helpers over the LAN, an iPhone simulator test app and an Android test app on a phone over adb | `npm run mac:smoke`, `npm run mac:test`, `npm run mac:test:ios`, `npm run mac:test:android`, `npm run ios:check` |
+| Devices | A MacBook with a physical iPhone or Android phone | By hand, recorded in each app's README |
 
 `npm run typecheck` checks both clients, the shared packages and every app. `npm test` runs the fast shared tests, and `npm run check` adds the browser build and Chromium tests.
 
-The packaged Mac helper and an iPhone 17 simulator test client have discovered each other over Bonjour, linked and exchanged text in both directions, and a two-helper test covers restart and catch-up. In the SDK's own [recorded device-linking run](../offline-protocol-sdk/docs/bridges/web-devices.md#device-linking), a MacBook browser and an iPhone 16 linked in **634 ms**, and a document synced Mac to iPhone in **339 ms** and back in **326 ms**. Those figures come from one SDK run, not from the suite.
+The packaged Mac helper has discovered, linked and exchanged text in both directions with an iPhone 17 simulator test client and with an Android test app on a Samsung Galaxy M17 (Android 17), and a two-helper test covers restart and catch-up. In the SDK's own [recorded device-linking run](../offline-protocol-sdk/docs/bridges/web-devices.md#device-linking), a MacBook browser and an iPhone 16 linked in **634 ms**, and a document synced Mac to iPhone in **339 ms** and back in **326 ms**. Those figures come from one SDK run, not from the suite.
 
 The SDK's two-replica merge example runs from the SDK checkout:
 
@@ -175,24 +176,26 @@ offline-g-suite/
 ├── clients/
 │   ├── macos/                Swift host, Python engine and macOS adapter
 │   ├── web/                  Browser shell and runtime, shared by the Mac app
-│   ├── ios/                  React Native shell and native modules
+│   ├── mobile/               React Native shell for iPhone and Android
+│   │   ├── ios/              Xcode project
+│   │   └── android/          Gradle project
 │   └── shared/               Shell logic shared by all three (hand-offs, ring banner)
 ├── packages/
 │   ├── workspace/            SDK lifecycle, linking, events, files, inbox and test harnesses
 │   ├── contracts/            Shared types, versioned events and inbox policies
-│   ├── notifications/        Local notifications for web, Mac and iPhone
-│   └── ui/                   Navigation, tokens and shared components
+│   ├── notifications/        Local notifications for web, Mac, iPhone and Android
+│   └── ui/                   Navigation, tokens, shared components and phone helpers (`@suite/ui/native`)
 ├── apps/
 │   └── <slug>/
 │       ├── web/              React screen for macOS and web
-│       ├── ios/              React Native screen
+│       ├── ios/              React Native screen (iPhone and Android)
 │       ├── shared/           Schema, logic and interfaces for other apps
 │       ├── tests/            Fixture, replica and browser scenarios
 │       └── README.md         What the app does, how it works and how it is tested
 └── tests/                    Cross-app and shell tests
 ```
 
-The clients discover each app's `web/index.tsx` and `ios/index.tsx` at build time, so adding an app needs no change to the shells. See [Add an app](DEVELOPMENT.md#add-an-app-without-editing-the-shell).
+The clients discover each app's `web/index.tsx` and `ios/index.tsx` at build time (the phone client uses `ios/index.tsx` on both iPhone and Android), so adding an app needs no change to the shells. See [Add an app](DEVELOPMENT.md#add-an-app-without-editing-the-shell).
 
 ## SDK references
 
@@ -211,7 +214,7 @@ This section tracks work still to do. It will be removed once it is done.
 
 ### Device runs
 
-Every app passes its automated tests, and Keep and Docs have run on a MacBook and an iPhone 16. Each app's README ends with an **Open work** list of the checks still to run on a MacBook and a physical iPhone. Most need the app's main scenario repeated on devices with the router's internet uplink cut.
+Every app passes its automated tests, Keep and Docs have run on a MacBook and an iPhone 16, and all 17 apps have run on a MacBook and an Android phone over shared Wi-Fi (results in each app's README). Each app's README ends with an **Open work** list of the checks still to run on real devices. Most need the app's main scenario repeated on an iPhone, and on either phone with the router's internet uplink cut.
 
 ### Release checks for each app
 
@@ -219,6 +222,6 @@ Every app passes its automated tests, and Keep and Docs have run on a MacBook an
 - [ ] Disconnect the router's internet uplink and turn off cellular. Confirm both clients launch and use only local resources.
 - [ ] Test changes in both directions. Break the device link, make independent changes and reconnect. Check for loss and duplicates.
 - [ ] Restart both clients and verify identity, durable data and downloaded files. Check that live-only state expires.
-- [ ] Background and resume the iPhone. Show connection loss, reopen the listener and reconnect without adding a duplicate device.
+- [ ] Background and resume the phone app. Show connection loss, reopen the listener and reconnect without adding a duplicate device.
 - [ ] Test missing files, oversized records and permission denials relevant to the app, and check that each has a recovery action.
 - [ ] Check the integrated flows between apps with real devices.

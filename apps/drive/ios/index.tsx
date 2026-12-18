@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  ActionSheetIOS,
   Alert,
   Image,
   Pressable,
@@ -35,6 +34,7 @@ import FS from 'react-native-fs';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { fromByteArray, toByteArray } from '@suite/workspace/files';
 import { palette as p, useWorkspace } from '@suite/ui';
+import { actionSheet, deviceNoun, isIOS, promptText } from '@suite/ui/native';
 import { decodeText, encodeText, formatSize, guessMime, sniff } from '../shared/bytes';
 import {
   DriveError,
@@ -78,7 +78,7 @@ export default function DrivePhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Drive keeps files in the workspace you share with your Mac. Open Devices and scan the
             Mac’s link code, then come back.
@@ -146,27 +146,23 @@ function Board({ w, space }: { w: Workspace; space: string }) {
   }, [drive.ready, folder, tree, screen]);
 
   const ask = (title: string, initial: string, done: (v: string) => void) =>
-    Alert.prompt(title, undefined, (v) => v?.trim() && done(v), 'plain-text', initial);
+    void promptText(title, undefined, initial).then((v) => v?.trim() && done(v));
 
   const actions = (e: Entry) =>
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: e.name,
-        options: ['Rename', 'Move', 'Move to Trash', 'Cancel'],
-        destructiveButtonIndex: 2,
-        cancelButtonIndex: 3,
-      },
-      (i) => {
-        if (i === 0)
-          ask(
-            'Rename',
-            e.name,
-            (name) => void drive.act(() => rename(w.data, space, e.doc, name), [e.doc]),
-          );
-        if (i === 1) setScreen({ kind: 'move', id: e.id });
-        if (i === 2) void drive.act(() => setTrashed(w.data, space, e.doc, true), [e.doc]);
-      },
-    );
+    void actionSheet(e.name, [
+      { text: 'Rename' },
+      { text: 'Move' },
+      { text: 'Move to Trash', destructive: true },
+    ]).then((i) => {
+      if (i === 0)
+        ask(
+          'Rename',
+          e.name,
+          (name) => void drive.act(() => rename(w.data, space, e.doc, name), [e.doc]),
+        );
+      if (i === 1) setScreen({ kind: 'move', id: e.id });
+      if (i === 2) void drive.act(() => setTrashed(w.data, space, e.doc, true), [e.doc]);
+    });
 
   if (screen.kind === 'file') {
     const e = drive.byId(screen.id);
@@ -611,19 +607,23 @@ function FileScreen({
             <>
               <Text style={s.muted}>
                 {opened.pdf
-                  ? 'The PDF opens in Quick Look on this iPhone.'
-                  : 'Opens in Quick Look when iOS can show this kind of file. Otherwise choose an app or Save to Files.'}
+                  ? isIOS
+                    ? `The PDF opens in Quick Look on this ${deviceNoun}.`
+                    : 'The PDF opens in a PDF viewer on this phone.'
+                  : isIOS
+                    ? 'Opens in Quick Look when iOS can show this kind of file. Otherwise choose an app or Save to Files.'
+                    : 'Opens in an app on this phone that can show this kind of file. Otherwise choose one to share it with.'}
               </Text>
               <View style={[s.row, { flexWrap: 'wrap' }]}>
                 <Btn
                   text="Open again"
                   press={() =>
                     void preview(opened.path, e.name, opened.mime).catch(() =>
-                      setOpened({ kind: 'error', text: 'Quick Look could not open the file.' }),
+                      setOpened({ kind: 'error', text: isIOS ? 'Quick Look could not open the file.' : 'No app could open the file.' }),
                     )
                   }
                 />
-                <Btn text="Share or Save to Files" press={() => void share(opened.path, e.name)} />
+                <Btn text={isIOS ? 'Share or Save to Files' : 'Share'} press={() => void share(opened.path, e.name)} />
               </View>
             </>
           )}
@@ -864,10 +864,12 @@ function ImportScreen({
       <View style={s.panel}>
         <Text style={s.head}>Choose files</Text>
         <Text style={s.muted}>
-          Pick files from On My iPhone, iCloud Drive or another Files location. Files up to 8 MB.
+          {isIOS
+            ? 'Pick files from On My iPhone, iCloud Drive or another Files location. Files up to 8 MB.'
+            : 'Pick files from this phone, Google Drive or another document provider. Files up to 8 MB.'}
         </Text>
         <Btn
-          text={busy === 'picker' ? 'Adding…' : 'Choose from Files'}
+          text={busy === 'picker' ? 'Adding…' : isIOS ? 'Choose from Files' : 'Choose files'}
           primary
           disabled={busy !== null}
           press={() => void choose()}
@@ -875,38 +877,41 @@ function ImportScreen({
           <Upload size={15} color="white" />
         </Btn>
       </View>
-      <View style={s.panel}>
-        <Text style={s.head}>Drive Import folder</Text>
-        <Text style={s.muted}>
-          Or put files in Files → On My iPhone → Offline Suite → Drive Import, then tap one to add it.
-          Files up to 8 MB.
-        </Text>
-        <Btn text="Refresh" press={() => void scan()}>
-          <RefreshCw size={15} color={p.ink} />
-        </Btn>
-        {files === null && <Text style={s.muted}>Looking…</Text>}
-        {files?.length === 0 && <Text style={s.muted}>The folder is empty.</Text>}
-        {files?.map((f) => (
-          <Pressable
-            key={f.path}
-            accessibilityRole="button"
-            disabled={busy !== null}
-            onPress={() => void add(f)}
-            style={({ pressed }) => [
-              s.item,
-              { opacity: busy && busy !== f.path ? 0.5 : pressed ? 0.7 : 1 },
-            ]}
-          >
-            <FileIcon size={20} color={p.ink} />
-            <Text style={[s.name, { flex: 1 }]} numberOfLines={1}>
-              {f.name}
-            </Text>
-            <Text style={f.size > 8 * 1024 * 1024 ? s.warnSmall : s.small}>
-              {busy === f.path ? 'Adding…' : formatSize(f.size)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {/* Android has no Files app view of the app's documents folder. */}
+      {isIOS && (
+        <View style={s.panel}>
+          <Text style={s.head}>Drive Import folder</Text>
+          <Text style={s.muted}>
+            Or put files in Files → On My iPhone → Offline Suite → Drive Import, then tap one to add
+            it. Files up to 8 MB.
+          </Text>
+          <Btn text="Refresh" press={() => void scan()}>
+            <RefreshCw size={15} color={p.ink} />
+          </Btn>
+          {files === null && <Text style={s.muted}>Looking…</Text>}
+          {files?.length === 0 && <Text style={s.muted}>The folder is empty.</Text>}
+          {files?.map((f) => (
+            <Pressable
+              key={f.path}
+              accessibilityRole="button"
+              disabled={busy !== null}
+              onPress={() => void add(f)}
+              style={({ pressed }) => [
+                s.item,
+                { opacity: busy && busy !== f.path ? 0.5 : pressed ? 0.7 : 1 },
+              ]}
+            >
+              <FileIcon size={20} color={p.ink} />
+              <Text style={[s.name, { flex: 1 }]} numberOfLines={1}>
+                {f.name}
+              </Text>
+              <Text style={f.size > 8 * 1024 * 1024 ? s.warnSmall : s.small}>
+                {busy === f.path ? 'Adding…' : formatSize(f.size)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <View style={s.panel}>
         <Text style={s.head}>New text file</Text>
         <TextInput

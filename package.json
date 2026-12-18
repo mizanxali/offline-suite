@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "workspaces": [
-    "clients/ios",
+    "clients/mobile",
     "clients/web",
     "packages/*"
   ],
@@ -14,18 +14,23 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:web": "npm run build && node tests/web.mjs && node tests/assets.mjs",
-    "ios": "npm run ios -w clients/ios",
-    "ios:pods": "cd clients/ios/ios && pod install",
-    "ios:bundle": "npm run bundle -w clients/ios",
+    "ios": "npm run ios -w clients/mobile",
+    "ios:pods": "cd clients/mobile/ios && pod install",
+    "ios:bundle": "npm run bundle -w clients/mobile",
+    "android": "npm run android -w clients/mobile",
+    "android:build": "npm run android:build -w clients/mobile",
+    "android:install": "npm run android:install -w clients/mobile",
     "check": "npm run typecheck && npm test && npm run test:web",
-    "ios:registry": "node scripts/ios-registry.mjs",
-    "ios:check": "bash clients/ios/tests/hermes-check.sh",
+    "mobile:registry": "node scripts/mobile-registry.mjs",
+    "ios:registry": "node scripts/mobile-registry.mjs",
+    "ios:check": "bash clients/mobile/tests/hermes-check.sh",
     "mac:build": "bash clients/macos/build.sh",
     "mac:ui": "bash clients/macos/build.sh --reuse-helper",
     "mac": "open \"clients/macos/build/Offline Suite.app\"",
     "mac:smoke": "\"clients/macos/build/Offline Suite.app/Contents/MacOS/OfflineSuite\" --smoke-test",
     "mac:test": "clients/macos/.venv/bin/python clients/macos/test_engine.py && npm run mac:smoke",
-    "mac:test:ios": "bash clients/macos/test-phone.sh"
+    "mac:test:ios": "bash clients/macos/test-phone.sh",
+    "mac:test:android": "bash clients/macos/test-android.sh"
   },
   "dependencies": {
     "react": "19.1.1"

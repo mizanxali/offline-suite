@@ -125,6 +125,10 @@ npm run typecheck
 
 **Browser** (one profile with `?ai=echo`): a Keep note picked in AI was summarized, a question about one selected line sent only that line, and both answers showed the "ran on this device" label, with no console errors.
 
+**MacBook and Android phone** (Mac app and the Android release build on a Samsung Galaxy M17, Android 17, linked over shared Wi-Fi with DNS-SD/TCP, SDK `11afca84`, 2026-12-18). The router kept its internet uplink. Separations turned the phone's Wi-Fi off:
+
+- **Mac answers:** a summary of a Keep note requested on the phone was answered by the Mac's on-device model in 1.0 s.
+
 ## Open work
 
 This section tracks checks still to run. It will be removed once they are done.

@@ -10,3 +10,7 @@ xcuserdata/
 *.log
 .env*
 LAUNCH.md
+.gradle/
+.cxx/
+local.properties
+.kotlin/

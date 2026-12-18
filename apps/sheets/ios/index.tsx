@@ -30,6 +30,7 @@ import { formatNumber, formatValue, rangeStats, type CellValue } from '../shared
 import { chartData, layoutChart, pointsAttr, SERIES_COLORS, type ChartKind } from '../shared/chart';
 import { inputProblem, SAMPLE } from '../shared/store';
 import { syncLabel, useFormTable, useSheet, useSheetList, type SheetState } from '../shared/useSheets';
+import { deviceNoun } from '@suite/ui/native';
 
 const CELL_W = 84,
   CELL_H = 34,
@@ -41,7 +42,7 @@ export default function SheetsPhone({ workspace, onClose }: AppProps) {
     return (
       <View style={s.page}>
         <View style={[s.panel, { margin: 18 }]}>
-          <Text style={s.head}>Link this iPhone first</Text>
+          <Text style={s.head}>Link this {deviceNoun} first</Text>
           <Text style={s.muted}>
             Sheets are stored in the workspace you share with your Mac. Open Devices and scan the
             Mac’s link code, then come back.

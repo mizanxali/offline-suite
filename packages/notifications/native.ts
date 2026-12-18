@@ -1,15 +1,34 @@
-// iPhone implementation: notifications are handed to iOS through Notifee, so
-// they arrive while the app is in the background or closed. Selected by Metro
+// Phone implementation (iPhone and Android): notifications are handed to the
+// OS through Notifee, so they arrive while the app is in the background or
+// closed. On Android they post to one "Reminders" channel and fire through
+// AlarmManager while the phone idles (inexact by a few minutes, which needs
+// no exact-alarm permission). Selected by Metro
 // through the `react-native` field in package.json. The browser and Mac
 // implementation is `index.ts`.
 
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import FS from 'react-native-fs';
-import notifee, { AuthorizationStatus, TriggerType } from '@notifee/react-native';
+import notifee, {
+  AlarmType,
+  AndroidImportance,
+  AuthorizationStatus,
+  TriggerType,
+} from '@notifee/react-native';
 import { MAX_PER_OWNER, type Notifications, type Permission, type Scheduled } from './core';
 export * from './core';
 
-const DIR = FS.LibraryDirectoryPath + '/Application Support';
+// react-native-fs has no LibraryDirectoryPath on Android; use the app's files folder.
+const DIR =
+  (Platform.OS === 'ios' ? FS.LibraryDirectoryPath : FS.DocumentDirectoryPath) +
+  '/Application Support';
+const CHANNEL = 'reminders';
+let channel: Promise<unknown> | null = null;
+const androidChannel = () =>
+  (channel ??= notifee.createChannel({
+    id: CHANNEL,
+    name: 'Reminders',
+    importance: AndroidImportance.HIGH,
+  }));
 // IDs handed to iOS and their fire times, kept across launches so a reminder
 // iOS showed while the app was closed is not shown again in the app.
 const LEDGER = DIR + '/SuiteNotifications.json';
@@ -74,6 +93,7 @@ const shape = (n: Scheduled) =>
 
 async function create(n: Scheduled, map: Map<string, number>) {
   if (shapes.get(n.id) === shape(n)) return;
+  if (Platform.OS === 'android') await androidChannel();
   await notifee.createTriggerNotification(
     {
       id: n.id,
@@ -85,8 +105,13 @@ async function create(n: Scheduled, map: Map<string, number>) {
           ? { banner: false, list: true, sound: false, badge: false }
           : { banner: true, list: true, sound: true, badge: false },
       },
+      android: { channelId: CHANNEL, pressAction: { id: 'default' } },
     },
-    { type: TriggerType.TIMESTAMP, timestamp: n.at },
+    {
+      type: TriggerType.TIMESTAMP,
+      timestamp: n.at,
+      alarmManager: { type: AlarmType.SET_AND_ALLOW_WHILE_IDLE },
+    },
   );
   shapes.set(n.id, shape(n));
   map.set(n.id, n.at);

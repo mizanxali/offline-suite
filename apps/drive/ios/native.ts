@@ -1,5 +1,5 @@
-import { Share } from 'react-native';
 import FS from 'react-native-fs';
+import { pickedPaths, shareFile } from '@suite/ui/native';
 import { errorCodes, isErrorWithCode, pick } from '@react-native-documents/picker';
 import { errorCodes as viewerErrors, isErrorWithCode as isViewerError, viewDocument } from '@react-native-documents/viewer';
 
@@ -9,15 +9,18 @@ import { errorCodes as viewerErrors, isErrorWithCode as isViewerError, viewDocum
 
 export type PickedFile = { name: string; path: string; size: number | null; mime: string | null };
 
-const plainPath = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, ''));
 
 /** Files chosen in the Files picker (On My iPhone, iCloud Drive, other providers), or [] on cancel. */
 export async function pickFiles(multiple: boolean): Promise<PickedFile[]> {
   try {
-    const picked = await pick({ mode: 'import', allowMultiSelection: multiple });
-    return picked
-      .filter((f) => !f.error && f.uri)
-      .map((f) => ({ name: f.name ?? 'Untitled', path: plainPath(f.uri), size: f.size, mime: f.type }));
+    const picked = (await pick({ mode: 'import', allowMultiSelection: multiple })).filter(
+      (f) => !f.error && f.uri,
+    );
+    const paths = await pickedPaths(picked);
+    return picked.flatMap((f, i) => {
+      const path = paths[i];
+      return path ? [{ name: f.name ?? 'Untitled', path, size: f.size, mime: f.type }] : [];
+    });
   } catch (e) {
     if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) return [];
     throw e;
@@ -46,4 +49,4 @@ export async function preview(path: string, title: string, mime?: string) {
 }
 
 /** The share sheet for a local file: other apps, AirDrop, Save to Files. */
-export const share = (path: string, title: string) => Share.share({ url: 'file://' + path, title });
+export const share = (path: string, title: string) => shareFile(path, title);
