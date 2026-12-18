@@ -157,7 +157,15 @@ export class AssetTracker {
     } catch {
       bytes = null;
     }
-    if (!bytes) return null;
+    if (!bytes) {
+      // Evicted or cleared since it was checked.
+      if (e.local) {
+        e.local = false;
+        this.emit();
+        this.auto(hash);
+      }
+      return null;
+    }
     if (!(await matches(bytes, e.ref))) {
       e.local = false;
       e.failed = { reason: 'damaged', tried: [] };
@@ -175,10 +183,17 @@ export class AssetTracker {
     return bytes;
   }
 
+  /**
+   * Asks the cache (`files.has`, no read) first, so a missing image shows as
+   * missing at once. Present bytes are then read and verified before they
+   * count as local.
+   */
   private async check(hash: string) {
     const e = this.entries.get(hash);
     if (!e) return;
-    const bytes = await this.read(hash);
+    const here = await this.host.files.has(hash).catch(() => false);
+    if (this.closed) return;
+    const bytes = here ? await this.read(hash) : null;
     if (this.closed) return;
     if (bytes) {
       e.local = true;
@@ -284,6 +299,11 @@ export class AssetTracker {
       this.opts.onSaved?.(hash);
     }
     this.emit();
+  }
+
+  /** Forgets an image whose bytes this device evicted, so a later `watch` checks it afresh. */
+  drop(hash: string) {
+    if (this.entries.delete(hash)) this.emit();
   }
 
   /** Forgets a failure and asks again. */

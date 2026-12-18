@@ -81,7 +81,7 @@ The position is one map value, so two offline moves of the same pin resolve to o
 
 Live location is off on every launch and is sent only while **Share live location** is on. Each update is an **ephemeral** `workspace.send` to linked devices that are currently nearby: `{ v: 1, app: 'maps', type: 'location', session, seq, lat, lon, acc, source }`, every 4 seconds, and `location.stop` when sharing ends, the screen closes or the iPhone goes to the background. Nothing is written to documents, and Maps registers no inbox policy, so nothing is held for a closed app. Receivers accept only linked devices, ignore out-of-order packets per session, use their own clock for age, fade a position after 15 s and drop it after 45 s.
 
-On web, the position comes from `navigator.geolocation` when the browser grants it. Otherwise, and on the Mac host and iPhone builds today, the person clicks or taps the map to share a chosen spot, which is labelled as such on the other device.
+On web, the position comes from `navigator.geolocation` when the browser grants it. In the Mac app, the same code gets positions from Core Location: the Swift host replaces `navigator.geolocation` with a bridge (see DEVELOPMENT.md, Mac host), because WKWebView on macOS has no public way to grant it. On iPhone, `ios/index.tsx` passes a `Locator` built on `@react-native-community/geolocation` (When In Use, high accuracy, 5 m distance filter), and permission is asked the first time live location starts. Watching stops when sharing ends or the screen closes. Core Location works without a network (GPS, and Wi-Fi positioning where the device has it cached). When permission is denied or no position arrives, the panel says so and the person clicks or taps the map to share a chosen spot, which is labelled as such on the other device. A chosen spot is replaced by the next device position while one is arriving.
 
 ## Test results
 
@@ -97,11 +97,13 @@ Run on December 18, 2026 on an Apple Silicon MacBook with the sibling SDK checko
 
 **Not yet run:** the native Mac app (needs `npm run mac:ui`), the iPhone screen in the simulator or on a device (type-checked only, never rendered), the production build's offline cache, and any physical MacBook and iPhone pair. The iPhone gesture code (pan, pinch with transform-then-commit, long press, double tap) and its SVG rendering speed need checking on hardware.
 
+**Integration session E (2026-12-18).** `npm run typecheck` passes, and `npx tsx --test apps/maps/tests/*.test.ts` passes **24/24** (pure logic and replicas; no `Locator`). The iPhone client compiles and links with the new native modules (Debug simulator build after `npm run ios:pods`, and `npm run ios:check` passes), Metro bundles the app (`npm run ios:bundle`), and that bundle launches to the launcher in the iPhone 17 simulator (iOS 26.5) under a throwaway bundle ID with every new TurboModule registered. No screen was opened in the simulator, and nothing was run on a physical iPhone. On the Mac, `npm run mac:smoke` checks that the page's geolocation is the host's bridge and that a `locationStop` round trip works, without asking for permission. No real position was read on either platform, and the permission prompts and the denied path are untested.
+
 ## Integration needs
 
-- **Registry and builds.** Run `npm run ios:registry` and `npm run mac:ui` to include the screens. No new npm dependencies: the iPhone screen uses `react-native-svg` and `lucide-react-native`, which the client already links.
+- **Registry and builds.** Run `npm run ios:registry` and `npm run mac:ui` to include the screens. The iPhone screen uses `react-native-svg`, `lucide-react-native` and `@react-native-community/geolocation` 3.4.0, which the client links.
 - **Bundle size.** The pack adds about 490 KiB of JavaScript to each client bundle. Check that the production web build's precache includes the Maps chunk, then confirm the map opens with the server stopped.
-- **Device location (optional).** For GPS on iPhone, add a geolocation native module, such as `@react-native-community/geolocation`, and `NSLocationWhenInUseUsageDescription`, then pass a `Locator` to `useLiveLocation` in `ios/index.tsx`. For the Mac host, WKWebView needs the host to grant geolocation and a location usage description. Until then both share a chosen spot.
+- **Device location.** **Done** (integration session E): `@react-native-community/geolocation` with `NSLocationWhenInUseUsageDescription` on iPhone, and the host's Core Location bridge with `NSLocationWhenInUseUsageDescription` and `NSLocationUsageDescription` in the Mac Info.plist. The chosen-spot fallback stays. **Open:** check a real position, the prompts and the denied path on the Mac and a physical iPhone.
 - **No contract changes.** Maps adds no integration events and no inbox policy.
 
 ## Remaining gaps

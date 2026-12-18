@@ -40,11 +40,17 @@
 		<string>_offlineprotocol._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan a one-time code to link this iPhone to your workspace, and show your camera in Meet video calls.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Let the other person hear you in a Meet call.</string>
+	<string>Scan link codes, take photos for Offline Photos and show your camera in Meet video calls.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>This app uses local network to discover and communicate with nearby devices</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Show where you are on the offline map and send it to your linked devices while Share live location is on.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Let the other person hear you in a Meet call.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save photos from Offline Photos to your photo library.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose photos from your library to import into Offline Photos.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

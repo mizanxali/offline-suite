@@ -217,11 +217,15 @@ export function parseEntry(doc: string, json: unknown): Entry | null {
   };
 }
 
-/** Devices that hold a revision's bytes: reported holders plus whoever added it. */
+/**
+ * Devices that hold a revision's bytes: the reported holders. Only when no
+ * device reported holding them is whoever added the revision assumed to,
+ * because a device that evicted its copy withdraws its record.
+ */
 export function holdersOf(entry: Pick<Entry, 'holders'>, rev: Pick<Revision, 'hash' | 'by'>) {
-  const list = new Set(entry.holders[rev.hash] ?? []);
-  if (rev.by) list.add(rev.by);
-  return [...list].sort();
+  const list = entry.holders[rev.hash] ?? [];
+  if (list.length) return [...list].sort();
+  return rev.by ? [rev.by] : [];
 }
 
 /** Display order: folders first, then by name, then by ID. */

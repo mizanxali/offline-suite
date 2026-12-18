@@ -24,6 +24,7 @@ import {
   FolderPlus,
   HardDrive,
   Heart,
+  ImagePlus,
   LoaderCircle,
   RotateCcw,
   Share2,
@@ -39,19 +40,19 @@ import type { LibraryState, PhotoLibrary } from '../shared/library';
 import {
   addToAlbum,
   createAlbum,
-  deleteForever,
   removeFromAlbum,
   setFavorite,
   setTrashed,
 } from '../shared/photos';
 import { filterPhotos, formatBytes, type Album, type Photo, type View as PhotoView } from '../shared/schema';
 import { deviceName, syncLabel, useImageSource, useLibrary } from '../shared/usePhotos';
+import { makeThumbnail, pickFromLibrary, shareImage } from './media';
 
 // iPhone screen. Capture uses react-native-camera-kit (already in the iOS
-// client for QR scanning) and bytes are read with react-native-fs. There is
-// no image resizing library in the client, so the phone makes no thumbnails
-// of its own: a capture larger than 256 KB gets its preview from the Mac,
-// which writes one after the original is first opened there.
+// client for QR scanning) and bytes are read with react-native-fs. Import
+// uses the system photo picker (react-native-image-picker), and thumbnails
+// are made on the phone with @bam.tech/react-native-image-resizer, so the
+// phone also backfills previews for originals it downloads.
 
 const ACCENT = '#d44f67';
 // Thumbnail and original bytes are shown from files in Caches, named by hash.
@@ -111,7 +112,7 @@ function Btn({
   );
 }
 
-const options = {};
+const options = { makeThumbnail };
 
 function Board({ w, space }: { w: Workspace; space: string }) {
   const { library, state } = useLibrary(w, space, options);
@@ -155,6 +156,35 @@ function Board({ w, space }: { w: Workspace; space: string }) {
         },
       ]),
     );
+
+  const [importing, setImporting] = useState(false);
+  const importPhotos = async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const picked = await pickFromLibrary();
+      if (!picked) return;
+      let added = 0;
+      for (const image of picked.images) {
+        try {
+          const doc = await library.add(image);
+          if (album) await addToAlbum(w.data, space, album.doc, [doc.slice('photos.photo.'.length)]);
+          added++;
+        } catch {
+          w.report(`Could not import ${image.name}.`);
+        }
+      }
+      if (picked.skipped.length)
+        Alert.alert(
+          added ? `Imported ${added} photo${added === 1 ? '' : 's'}` : 'Nothing imported',
+          `Photos can be up to 8 MB. Skipped: ${picked.skipped.join(', ')}.`,
+        );
+    } catch {
+      w.report('Could not open your photo library.');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const startCamera = async () => {
     const result = await request(PERMISSIONS.IOS.CAMERA);
@@ -217,6 +247,13 @@ function Board({ w, space }: { w: Workspace; space: string }) {
           <Text style={s.title}>Photos</Text>
           <Text style={s.muted}>{syncLabel(ws)}</Text>
         </View>
+        <Btn
+          text={importing ? 'Importing…' : 'Import'}
+          quiet
+          disabled={importing}
+          press={() => void importPhotos()}
+          icon={<ImagePlus size={16} color={p.accent} />}
+        />
         <Btn text="Take photo" press={() => void startCamera()} icon={<CameraIcon size={16} color="white" />} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chips} contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }}>
@@ -243,7 +280,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
                 ? 'Trash is empty.'
                 : view.kind === 'album'
                   ? 'This album is empty. Open a photo to add it.'
-                  : 'Take a photo of your Mac. It appears in the Mac gallery when your devices connect.'}
+                  : 'Take a photo of your Mac, or import one from your library. It appears in the Mac gallery when your devices connect.'}
             </Text>
           }
           renderItem={({ item }) => (
@@ -450,6 +487,7 @@ function Viewer({
               onValueChange={(v) => run(() => library.keep(photo.id, v), 'Could not update Keep on this device.')}
             />
           </View>
+          {!kept && library.keepNote(photo.id) && <Text style={s.tiny}>{library.keepNote(photo.id)}</Text>}
           <Text style={s.tiny}>
             {holders.length ? 'Held by ' + holders.map((h) => (h === self ? 'this iPhone' : name(h))).join(', ') : 'No device has recorded the original yet.'}
           </Text>
@@ -474,6 +512,20 @@ function Viewer({
         </View>
         <View style={[s.panel, { margin: 12 }]}>
           <Btn
+            text="Save to Photos or share"
+            quiet
+            disabled={!photo.original || original.status !== 'local'}
+            icon={<Download size={16} color={p.accent} />}
+            press={() =>
+              run(async () => {
+                const ref = photo.original!;
+                const bytes = await library.read(ref.hash);
+                if (!bytes) throw Error('missing');
+                await shareImage(bytes, ref.hash, ref.mime, photo.name || 'Photo');
+              }, 'Download the original first, then save it.')
+            }
+          />
+          <Btn
             text="Use in another app"
             quiet
             disabled={!photo.original}
@@ -493,7 +545,7 @@ function Viewer({
                 press={() =>
                   Alert.alert('Delete forever?', 'This removes the photo from every device.', [
                     { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', style: 'destructive', onPress: () => run(() => deleteForever(w.data, space, photo.doc), 'Could not delete the photo.') },
+                    { text: 'Delete', style: 'destructive', onPress: () => run(() => library.deleteForever(photo.id), 'Could not delete the photo.') },
                   ])
                 }
               />

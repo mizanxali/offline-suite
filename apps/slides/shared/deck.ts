@@ -8,6 +8,7 @@ import {
   MAX_BOXES,
   MAX_IMAGES,
   SCHEMA,
+  SLIDE_PREFIX,
   boxText,
   cleanName,
   deckDoc,
@@ -19,6 +20,7 @@ import {
   parseSlide,
   slideDoc,
   slideOf,
+  slideIds,
   slidePrefix,
   type Background,
   type DeckMeta,
@@ -59,6 +61,24 @@ export async function readDeck(data: Documents, space: string, deck: string) {
   return json ? parseDeck(deck, json) : null;
 }
 
+/**
+ * Every slide this device holds in every deck, deleted slides and slides of
+ * trashed decks included, read from the slide documents themselves (a slide
+ * can arrive before its deck).
+ */
+export async function listAllSlides(data: Documents, space: string) {
+  const out: Slide[] = [];
+  for (const doc of await listDocsByPrefix(data, space, SLIDE_PREFIX)) {
+    const ids = slideIds(doc);
+    if (!ids) continue;
+    const json = await data.docJson(space, doc).catch(() => null);
+    if (!json) continue;
+    const s = parseSlide(ids.deck, ids.slide, json);
+    if (s) out.push(s);
+  }
+  return out;
+}
+
 /** Every slide document of a deck this device holds, including deleted ones. */
 export async function readSlides(data: Documents, space: string, deck: string) {
   const out: Slide[] = [];
@@ -91,6 +111,18 @@ export async function touchDeck(data: Documents, space: string, deck: string, no
   if (!(await hasDoc(data, space, doc))) return;
   await data.mapSet(space, doc, 'meta', 'edited', int(now));
   await data.flush(space, doc);
+}
+
+/**
+ * Removes a deck and every slide document of it from every device, for good.
+ * The screens do not offer it yet: Delete uses `trashDeck`. A concurrent edit
+ * on another device revives the documents it touched, as `removeDoc` does.
+ * Images the deck used are freed by `SlideImageCache` when the removals
+ * arrive, unless something else still uses them.
+ */
+export async function deleteDeckForever(data: Documents, space: string, deck: string) {
+  for (const doc of await listDocsByPrefix(data, space, slidePrefix(deck))) await data.removeDoc(space, doc);
+  if (await hasDoc(data, space, deckDoc(deck))) await data.removeDoc(space, deckDoc(deck));
 }
 
 /** A trashed flag rather than removeDoc, so a concurrent edit cannot revive it. */
@@ -313,6 +345,18 @@ export async function recordHolder(
     docs.push(s.doc);
   }
   return docs;
+}
+
+/**
+ * Withdraws `address`'s holder record for `hash` from every slide that lists
+ * it, for example after the bytes were evicted. Used by Drive's `retention.ts`.
+ */
+export async function withdrawSlideHolder(data: Documents, space: string, address: string, hash: string) {
+  for (const s of await listAllSlides(data, space)) {
+    if (!s.holders[hash]?.includes(address)) continue;
+    await data.mapDelete(space, s.doc, 'holders', `${hash}@${address}`);
+    await data.flush(space, s.doc);
+  }
 }
 
 // ---- Collaborative text ----------------------------------------------------------------

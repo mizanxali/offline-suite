@@ -5,7 +5,6 @@ import {
   Image,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Switch,
   Text,
@@ -30,6 +29,7 @@ import {
   ShieldCheck,
   Trash2,
   TriangleAlert,
+  Upload,
 } from 'lucide-react-native';
 import FS from 'react-native-fs';
 import type { AppProps, Workspace } from '@suite/workspace';
@@ -38,17 +38,16 @@ import { palette as p, useWorkspace } from '@suite/ui';
 import { decodeText, encodeText, formatSize, guessMime, sniff } from '../shared/bytes';
 import {
   DriveError,
+  addRevision,
   assetSelected,
   checkSize,
   createFolder,
-  deleteForever,
   importFile,
   move,
   rename,
   resolveConflict,
   restoreRevision,
   saveAsCopy,
-  setKeep,
   setTrashed,
 } from '../shared/drive';
 import { ROOT, cleanName, entryDoc, holdersOf, type Entry, type Revision } from '../shared/schema';
@@ -62,10 +61,14 @@ import {
   when,
   type Drive,
 } from '../shared/useDrive';
+import { discard, pickFiles, preview, share, sizeOf, type PickedFile } from './native';
 
-// Files the person puts in this folder (Files app → On My iPhone → Offline
-// Suite → Drive Import) can be imported. It needs UIFileSharingEnabled and
-// LSSupportsOpeningDocumentsInPlace in Info.plist to appear in Files.
+// Import and New version use the system Files picker
+// (@react-native-documents/picker). Files the person puts in this folder
+// (Files app → On My iPhone → Offline Suite → Drive Import) can also be
+// imported. It needs UIFileSharingEnabled and LSSupportsOpeningDocumentsInPlace
+// in Info.plist to appear in Files. PDFs and other documents open in Quick
+// Look (@react-native-documents/viewer).
 const IMPORT_DIR = FS.DocumentDirectoryPath + '/Drive Import';
 const OPEN_DIR = FS.CachesDirectoryPath + '/DriveOpen';
 
@@ -339,10 +342,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
                           style: 'destructive',
                           onPress: () => {
                             const docs = [...tree.descendants(e.id)].map(entryDoc);
-                            void drive.act(async () => {
-                              await deleteForever(w.data, space, docs);
-                              drive.forget(docs);
-                            });
+                            void drive.act(() => drive.deleteForever(docs));
                           },
                         },
                       ],
@@ -378,13 +378,13 @@ const tones: Record<string, { bg: string; fg: string }> = {
   none: { bg: '#eef2ef', fg: '#3d514d' },
 };
 function Badge({ a, kept }: { a: Availability | null; kept: boolean }) {
-  const t = tones[a?.state ?? 'none'];
+  const t = tones[a?.state ?? 'none'] ?? tones.none;
   const Icon =
     a?.state === 'local'
       ? HardDrive
       : a?.state === 'peer'
         ? CloudDownload
-        : a?.state === 'transferring'
+        : a?.state === 'transferring' || a?.state === 'checking'
           ? LoaderCircle
           : CloudOff;
   return (
@@ -405,7 +405,7 @@ type Opened =
   | { kind: 'error'; text: string }
   | { kind: 'image'; uri: string }
   | { kind: 'text'; text: string }
-  | { kind: 'file'; path: string; pdf: boolean };
+  | { kind: 'file'; path: string; pdf: boolean; mime: string };
 
 function FileScreen({
   e,
@@ -442,16 +442,17 @@ function FileScreen({
         else if (kind.kind === 'text')
           setOpened({ kind: 'text', text: decodeText(bytes, 100_000) });
         else {
-          // Quick Look and other apps open a file, so write a temporary copy named by hash.
-          await FS.mkdir(OPEN_DIR);
-          const ext =
-            kind.kind === 'pdf'
-              ? '.pdf'
-              : (cleanName(e.name).match(/\.[A-Za-z0-9]{1,8}$/)?.[0] ?? '');
-          const path = `${OPEN_DIR}/${target.hash.slice(0, 16)}${ext}`;
+          // Quick Look and other apps open a file, so write a temporary copy in a
+          // folder named by hash, under the file's name (shown when shared or saved).
+          const dir = `${OPEN_DIR}/${target.hash.slice(0, 16)}`;
+          await FS.mkdir(dir);
+          const name = cleanName(e.name, 'File');
+          const file =
+            kind.kind === 'pdf' && !/\.pdf$/i.test(name) ? `${name}.pdf` : name;
+          const path = `${dir}/${file}`;
           if (!(await FS.exists(path))) await FS.writeFile(path, fromByteArray(bytes), 'base64');
-          setOpened({ kind: 'file', path, pdf: kind.kind === 'pdf' });
-          await Share.share({ url: 'file://' + path, title: e.name });
+          setOpened({ kind: 'file', path, pdf: kind.kind === 'pdf', mime: kind.mime });
+          await preview(path, e.name, kind.mime);
         }
       } catch (err) {
         setOpened({
@@ -464,6 +465,21 @@ function FileScreen({
   );
   // A different revision closes the open preview.
   useEffect(() => setOpened(null), [rev?.id]);
+
+  const newVersion = async () => {
+    const [f] = await pickFiles(false);
+    if (!f) return;
+    try {
+      await drive.act(async () => {
+        checkSize(f.name, await sizeOf(f));
+        const bytes = toByteArray(await FS.readFile(f.path, 'base64'));
+        await addRevision(w, space, e, { bytes, name: f.name, mime: f.mime ?? guessMime(f.name) });
+        setRevId(null);
+      }, [e.doc]);
+    } finally {
+      discard(f);
+    }
+  };
 
   return (
     <ScrollView style={s.page} contentContainerStyle={s.content}>
@@ -494,11 +510,10 @@ function FileScreen({
           <Switch
             value={kept}
             accessibilityLabel="Keep on this device"
-            onValueChange={(v) =>
-              void drive.act(() => setKeep(w.data, space, e.doc, drive.me, v), [e.doc])
-            }
+            onValueChange={(v) => void drive.act(() => drive.setKeep(e, v), [e.doc])}
           />
         </View>
+        {!kept && drive.keepNote(e.doc) && <Text style={s.muted}>{drive.keepNote(e.doc)}</Text>}
       </View>
 
       {e.conflicts.length > 0 && (
@@ -545,6 +560,14 @@ function FileScreen({
         <Btn text="Rename" press={onRename} />
         <Btn text="Move" press={onMove} />
         <Btn
+          text="New version"
+          press={() =>
+            void newVersion().catch(() => Alert.alert('New version', 'Could not open the Files picker.'))
+          }
+        >
+          <Upload size={15} color={p.ink} />
+        </Btn>
+        <Btn
           text="Use in another app"
           disabled={!rev}
           press={() => rev && w.publish(assetSelected(e, rev, drive.me, a?.state === 'local'))}
@@ -588,13 +611,20 @@ function FileScreen({
             <>
               <Text style={s.muted}>
                 {opened.pdf
-                  ? 'The PDF opens in the share sheet. Choose a viewer or Save to Files.'
-                  : 'No preview for this kind of file. Choose an app or Save to Files.'}
+                  ? 'The PDF opens in Quick Look on this iPhone.'
+                  : 'Opens in Quick Look when iOS can show this kind of file. Otherwise choose an app or Save to Files.'}
               </Text>
-              <Btn
-                text="Open again"
-                press={() => void Share.share({ url: 'file://' + opened.path, title: e.name })}
-              />
+              <View style={[s.row, { flexWrap: 'wrap' }]}>
+                <Btn
+                  text="Open again"
+                  press={() =>
+                    void preview(opened.path, e.name, opened.mime).catch(() =>
+                      setOpened({ kind: 'error', text: 'Quick Look could not open the file.' }),
+                    )
+                  }
+                />
+                <Btn text="Share or Save to Files" press={() => void share(opened.path, e.name)} />
+              </View>
             </>
           )}
         </View>
@@ -747,6 +777,54 @@ function ImportScreen({
     }
   };
 
+  // The Files picker: any file from On My iPhone, iCloud Drive or another provider.
+  const choose = async () => {
+    setMessage(null);
+    let picked: PickedFile[];
+    try {
+      picked = await pickFiles(true);
+    } catch {
+      setMessage('Could not open the Files picker.');
+      return;
+    }
+    if (!picked.length) return;
+    setBusy('picker');
+    const added: string[] = [];
+    const problems: string[] = [];
+    for (const f of picked) {
+      try {
+        // Refuse before reading, so a large video is never loaded into memory.
+        checkSize(f.name, await sizeOf(f));
+        const bytes = toByteArray(await FS.readFile(f.path, 'base64'));
+        const doc = await importFile(
+          w,
+          space,
+          { bytes, name: f.name, mime: f.mime ?? guessMime(f.name) },
+          into,
+        );
+        await drive.refresh(doc);
+        added.push(cleanName(f.name));
+      } catch (e) {
+        problems.push(e instanceof DriveError ? e.message : `Could not add “${f.name}”.`);
+      } finally {
+        discard(f);
+      }
+    }
+    setBusy(null);
+    setMessage(
+      [
+        added.length === 1
+          ? `Added “${added[0]}” to ${intoName}.`
+          : added.length
+            ? `Added ${added.length} files to ${intoName}.`
+            : '',
+        ...problems,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+  };
+
   const addNote = async () => {
     const name = cleanName(noteName || 'Note') + (/\.[a-z0-9]{1,8}$/i.test(noteName) ? '' : '.txt');
     setBusy('note');
@@ -784,9 +862,23 @@ function ImportScreen({
         </View>
       )}
       <View style={s.panel}>
-        <Text style={s.head}>From the Files app</Text>
+        <Text style={s.head}>Choose files</Text>
         <Text style={s.muted}>
-          Put files in Files → On My iPhone → Offline Suite → Drive Import, then tap one to add it.
+          Pick files from On My iPhone, iCloud Drive or another Files location. Files up to 8 MB.
+        </Text>
+        <Btn
+          text={busy === 'picker' ? 'Adding…' : 'Choose from Files'}
+          primary
+          disabled={busy !== null}
+          press={() => void choose()}
+        >
+          <Upload size={15} color="white" />
+        </Btn>
+      </View>
+      <View style={s.panel}>
+        <Text style={s.head}>Drive Import folder</Text>
+        <Text style={s.muted}>
+          Or put files in Files → On My iPhone → Offline Suite → Drive Import, then tap one to add it.
           Files up to 8 MB.
         </Text>
         <Btn text="Refresh" press={() => void scan()}>

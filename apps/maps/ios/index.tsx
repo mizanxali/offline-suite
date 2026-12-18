@@ -13,6 +13,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
+import Geolocation from '@react-native-community/geolocation';
 import { ArrowLeftRight, Footprints, MapPin, Navigation, Radio, Search, Star, Trash2, X } from 'lucide-react-native';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { palette as p, short, useWorkspace } from '@suite/ui';
@@ -34,7 +35,28 @@ import { search, type Hit } from '../shared/search';
 import { createPlace, createRoute, editText, movePlace, removeAnnotation, setPlaceColor, setStarred } from '../shared/places';
 import { pinColors, placeTitle, routeColors, routeTitle, type PinColor, type Place, type RouteLine } from '../shared/schema';
 import { byLabel, computePlan, describePoint, endFor, planTitle, poiDetail, type End, type Plan, type Selection } from '../shared/plan';
-import { syncLabel, useAnnotations, useLiveLocation, useSharedText, type Annotations, type Live } from '../shared/useMaps';
+import { syncLabel, useAnnotations, useLiveLocation, useSharedText, type Annotations, type Live, type Locator } from '../shared/useMaps';
+
+// Device position from Core Location (@react-native-community/geolocation).
+// It works without a network: GPS needs only the sky, and Wi-Fi positioning
+// uses Apple's on-device cache where it has one. Permission is When In Use,
+// asked the first time live location starts. Watching stops when sharing ends.
+const phoneLocator: Locator = {
+  watch(onPos, onError) {
+    Geolocation.setRNConfiguration({ skipPermissionRequests: false, authorizationLevel: 'whenInUse', enableBackgroundLocationUpdates: false });
+    const id = Geolocation.watchPosition(
+      (pos) => onPos({ lat: pos.coords.latitude, lon: pos.coords.longitude }, pos.coords.accuracy ?? null),
+      (e) =>
+        onError(
+          e.code === e.PERMISSION_DENIED
+            ? 'Location access is off for Offline Suite. Turn it on in Settings, or tap the map to share a spot instead.'
+            : 'No position from this iPhone yet. Tap the map to share a spot instead.',
+        ),
+      { enableHighAccuracy: true, distanceFilter: 5, maximumAge: 10_000, timeout: 30_000 },
+    );
+    return () => Geolocation.clearWatch(id);
+  },
+};
 
 export default function MapsPhone({ workspace, onClose }: AppProps) {
   const state = useWorkspace(workspace);
@@ -103,7 +125,7 @@ function MapScreen({ w, space }: { w: Workspace; space: string }) {
   const pack = useMemo(() => defaultPack(), []);
   const state = useWorkspace(w);
   const maps = useAnnotations(w, space);
-  const live = useLiveLocation(w, state.address, state.devices, state.nearby, null);
+  const live = useLiveLocation(w, state.address, state.devices, state.nearby, phoneLocator);
   const [size, setSize] = useState<Size | null>(null);
   const [cam, setCamRaw] = useState<Camera | null>(lastCamera);
   const [gesture, setGesture] = useState<Gesture>(NONE);
@@ -276,7 +298,7 @@ function MapScreen({ w, space }: { w: Workspace; space: string }) {
               setPickMine(false);
             } else {
               live.start();
-              setPickMine(true);
+              setPickMine(false);
             }
           }}
           style={[s.liveBtn, live.sharing && s.liveOn]}
@@ -464,7 +486,7 @@ function MapScreen({ w, space }: { w: Workspace; space: string }) {
             />
           )}
           {(live.sharing || live.peers.length > 0) && (
-            <LivePanel live={live} pack={pack} setPickMine={setPickMine} focus={(pt) => focus(pack.project(pt), 1)} />
+            <LivePanel live={live} pack={pack} pickMine={pickMine} setPickMine={setPickMine} focus={(pt) => focus(pack.project(pt), 1)} />
           )}
           {maps.revived && (
             <Pressable style={s.banner} onPress={maps.dismissRevived}>
@@ -1061,7 +1083,19 @@ function Planner({
   );
 }
 
-function LivePanel({ live, pack, setPickMine, focus }: { live: Live; pack: Pack; setPickMine: (v: boolean) => void; focus: (pt: LatLon) => void }) {
+function LivePanel({
+  live,
+  pack,
+  pickMine,
+  setPickMine,
+  focus,
+}: {
+  live: Live;
+  pack: Pack;
+  pickMine: boolean;
+  setPickMine: (v: boolean) => void;
+  focus: (pt: LatLon) => void;
+}) {
   const away = (pt: LatLon) => (pack.contains(pt) ? '' : ' · outside this map');
   return (
     <View style={[s.card, { gap: 6 }]}>
@@ -1076,12 +1110,17 @@ function LivePanel({ live, pack, setPickMine, focus }: { live: Live; pack: Pack;
               ? `Sending to ${live.reachable} linked device${live.reachable > 1 ? 's' : ''} in reach. Never saved.`
               : 'No linked device in reach, so nothing is being sent.'}
           </Text>
+          {live.problem && <Text style={s.warn}>{live.problem}</Text>}
           <Text style={s.small}>
             {live.mine
-              ? `A spot you chose${away(live.mine.pos)}. This iPhone build has no location module yet.`
-              : 'Tap the map where you are. This iPhone build has no location module yet.'}
+              ? live.mine.source === 'gps'
+                ? `Your position from this iPhone${live.mine.acc ? `, ±${Math.round(live.mine.acc)} m` : ''}${away(live.mine.pos)}`
+                : `A spot you chose${away(live.mine.pos)}`
+              : live.problem
+                ? 'Tap the map where you are.'
+                : 'Waiting for a position…'}
           </Text>
-          <Btn quiet text="Set my position on the map" press={() => setPickMine(true)} />
+          <Btn quiet text={pickMine ? 'Cancel' : 'Set my position on the map'} press={() => setPickMine(!pickMine)} />
         </>
       )}
       {live.peers.map((pe) => (

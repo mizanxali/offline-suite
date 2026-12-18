@@ -16,5 +16,7 @@
 <key>NSBonjourServices</key><array><string>_offlineprotocol._tcp</string></array>
 <key>NSCameraUsageDescription</key><string>Show your camera to the other person in a Meet video call.</string>
 <key>NSMicrophoneUsageDescription</key><string>Let the other person hear you in a Meet call.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Show where you are on the offline map and send it to your linked devices while Share live location is on.</string>
+<key>NSLocationUsageDescription</key><string>Show where you are on the offline map and send it to your linked devices while Share live location is on.</string>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Connect to nearby devices when you turn on Bluetooth sync.</string>
 </dict></plist>

@@ -11,9 +11,11 @@ import {
   type Transfer,
   type TransferEvent,
 } from './availability';
+import { describeRelease, releaseBytes, type Release } from '../../drive/shared/retention';
 import {
   addPhoto,
   assetOf,
+  deleteForever as removePhoto,
   listAlbums,
   listPhotos,
   readAlbum,
@@ -60,8 +62,10 @@ export type LibraryState = {
   ready: boolean;
   photos: Photo[];
   albums: Album[];
-  /** Hashes whose bytes this device holds, as far as the library knows. */
+  /** Hashes whose bytes this device's cache has (`files.has`, or stored or received since). */
   local: ReadonlySet<string>;
+  /** Photo ID -> what turning "Keep on this device" off did, when there is something to say. */
+  notes: ReadonlyMap<string, string>;
   transfers: ReadonlyMap<string, Transfer>;
   peers: Peers;
   version: number;
@@ -73,6 +77,7 @@ export class PhotoLibrary {
   private local = new Set<string>();
   /** Hashes already looked up in the local cache. */
   private probed = new Set<string>();
+  private notes = new Map<string, string>();
   private transfers = new Map<string, Transfer>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private sizes = new Map<string, number>();
@@ -118,6 +123,7 @@ export class PhotoLibrary {
       photos: sortPhotos([...this.photos.values()]),
       albums: sortAlbums([...this.albums.values()]),
       local: new Set(this.local),
+      notes: new Map(this.notes),
       transfers: new Map(this.transfers),
       peers: this.peers(),
       version: ++this.version,
@@ -161,6 +167,8 @@ export class PhotoLibrary {
       ]);
       for (const p of photos) this.adopt(p);
       for (const a of albums) this.albums.set(a.doc, a);
+      // Ask the cache before the first state, so nothing shows as local on a holder record alone.
+      await this.probeNew();
     } catch {
       this.w.report('Could not read your photos.');
     }
@@ -180,24 +188,29 @@ export class PhotoLibrary {
     for (const [hash, t] of this.transfers) if (t.phase === 'requesting') this.transfers.delete(hash);
   }
 
-  /** Records a photo and what its holder records say about this device. */
+  /** Records a photo. Its hashes are looked up in the cache by `probeNew`, never taken from holder records. */
   private adopt(p: Photo) {
     this.photos.set(p.doc, p);
-    const self = this.w.snapshot().address;
-    for (const ref of [p.original, p.thumb]) {
-      if (!ref) continue;
-      this.sizes.set(ref.hash, ref.size);
-      // Trust our own holder record for originals rather than reading megabytes to check.
-      if (p.holders[ref.hash]?.includes(self)) this.local.add(ref.hash);
-    }
+    for (const ref of [p.original, p.thumb]) if (ref) this.sizes.set(ref.hash, ref.size);
+  }
+
+  /** Asks the cache once for every hash of every photo not asked about yet. */
+  private async probeNew() {
+    const hashes = new Set<string>();
+    for (const p of this.photos.values())
+      for (const ref of [p.original, p.thumb])
+        if (ref && !this.local.has(ref.hash) && !this.probed.has(ref.hash)) hashes.add(ref.hash);
+    await Promise.all([...hashes].map((h) => this.probe(h)));
   }
 
   private async refresh(doc: string) {
     try {
       if (doc.startsWith(PHOTO_PREFIX)) {
         const p = await readPhoto(this.w.data, this.space, doc);
-        if (p) this.adopt(p);
-        else this.photos.delete(doc);
+        if (p) {
+          this.adopt(p);
+          await this.probeNew();
+        } else this.photos.delete(doc);
       } else {
         const a = await readAlbum(this.w.data, this.space, doc);
         if (a) this.albums.set(doc, a);
@@ -227,9 +240,12 @@ export class PhotoLibrary {
       if (!doc.startsWith(PHOTO_PREFIX) && !doc.startsWith(ALBUM_PREFIX)) return;
       if (e.type === 'data_changed') void this.refresh(doc).then(() => this.pump());
       else if (e.type === 'data_doc_removed') {
+        const was = this.photos.get(doc);
         this.photos.delete(doc);
         this.albums.delete(doc);
         this.emit();
+        // Deleted forever on another device: free this device's copy too.
+        if (was && e.by === 'peer') void this.release(refsOf(was)).catch(() => undefined);
       }
       return;
     }
@@ -313,17 +329,59 @@ export class PhotoLibrary {
     this.w.files.request(holder, hash, size).catch(() => this.unavailable(hash, holder, 'rejected'));
   }
 
-  /** Checks the local file cache once for `hash`. Drive may already have fetched it. */
+  /**
+   * Asks the file cache once whether it has `hash` (`files.has`, which reads
+   * nothing). Drive may already have fetched it. A holder record of this
+   * device that the cache cannot back is withdrawn.
+   */
   private async probe(hash: string) {
     if (this.local.has(hash)) return true;
     if (this.probed.has(hash)) return false;
     this.probed.add(hash);
-    const bytes = await this.w.files.read(hash).catch(() => null);
-    if (!bytes) return false;
+    const here = await this.w.files.has(hash).catch(() => false);
+    if (this.local.has(hash)) return true;
+    if (!here) {
+      await this.disown(hash);
+      return false;
+    }
     this.local.add(hash);
     this.move(hash, { type: 'saved' });
     void this.claim(hash);
     return true;
+  }
+
+  /** Withdraws this device's holder records for bytes its cache does not have. */
+  private async disown(hash: string) {
+    const self = this.w.snapshot().address;
+    for (const p of [...this.photos.values()]) {
+      if (this.local.has(hash)) return;
+      if (!p.holders[hash]?.includes(self)) continue;
+      try {
+        await recordHolder(this.w.data, this.space, p.doc, hash, self, false);
+        await this.refresh(p.doc);
+      } catch {
+        /* Corrected again on the next start. */
+      }
+    }
+  }
+
+  /**
+   * Frees bytes no app wants here any more (Drive's `retention.ts`: kept
+   * while Drive, Slides, Mail or Sites use them, or while no other device
+   * holds a referenced copy) and forgets them locally.
+   */
+  private async release(hashes: string[]): Promise<Release[]> {
+    const out = await releaseBytes(this.w, this.space, hashes);
+    for (const r of out) {
+      if (!r.evict) continue;
+      this.local.delete(r.hash);
+      this.probed.add(r.hash);
+      clearTimeout(this.timers.get(r.hash));
+      this.timers.delete(r.hash);
+      this.transfers.delete(r.hash);
+    }
+    this.emit();
+    return out;
   }
 
   /**
@@ -446,13 +504,51 @@ export class PhotoLibrary {
     await this.fetch(ref.hash, p.holders[ref.hash] ?? [], false);
   }
 
-  /** "Keep on this device": record it and fetch the original now if possible. */
+  /**
+   * "Keep on this device". On: record it and fetch the original now if
+   * possible. Off: free the original here when another device holds it and
+   * no other app wants it here. Thumbnails always stay. The outcome is in
+   * `notes`.
+   */
   async keep(id: string, on: boolean) {
     const p = this.photo(id);
-    if (!p) return;
+    if (!p) return [];
     await setKept(this.w.data, this.space, p.doc, this.w.snapshot().address, on);
     await this.refresh(p.doc);
-    if (on) await this.requestOriginal(id);
+    if (on || !p.original) {
+      this.notes.delete(id);
+      this.emit();
+      if (on) await this.requestOriginal(id);
+      return [];
+    }
+    const out = await this.release([p.original.hash]);
+    const note =
+      p.thumb?.hash === p.original.hash
+        ? 'Still on this device: this small photo is also its own preview.'
+        : describeRelease(out[0], () => 'Another device');
+    if (note) this.notes.set(id, note);
+    else this.notes.delete(id);
+    this.emit();
+    return out;
+  }
+
+  /** What turning "Keep on this device" off did for this photo, if anything. */
+  keepNote(id: string) {
+    return this.notes.get(id) ?? null;
+  }
+
+  /**
+   * Delete forever: removes the record from every device, then frees the
+   * original and thumbnail here unless another app still uses them.
+   */
+  async deleteForever(id: string) {
+    const p = this.photo(id);
+    if (!p) return [];
+    await removePhoto(this.w.data, this.space, p.doc);
+    this.photos.delete(p.doc);
+    this.notes.delete(id);
+    this.emit();
+    return this.release(refsOf(p));
   }
 
   /**
@@ -499,3 +595,6 @@ export class PhotoLibrary {
     return asset;
   }
 }
+
+const refsOf = (p: Photo) =>
+  [p.original?.hash, p.thumb?.hash].filter((h): h is string => typeof h === 'string');

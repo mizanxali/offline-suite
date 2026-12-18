@@ -11,6 +11,7 @@ import { detail, fromTyped, pickerList, shortAddress } from '../shared/people';
 import { C, type Attachment, type Draft, type Letter, type Recipient } from '../shared/schema';
 import type { Thread } from '../shared/store';
 import { deliveryLabel, formatTime, syncLabel, useMail, useSharedText, type Mail } from '../shared/useMail';
+import { chooseFile as chooseLocalFile, openInQuickLook } from './native';
 
 const RED = '#ce4948';
 const OK = '#148059';
@@ -332,7 +333,8 @@ function AttachmentList({ mail, record }: { mail: Mail; record: Draft | Letter }
       if (!bytes) return;
       const image = sniffImage(bytes);
       if (image && bytes.length <= 2 * 1024 * 1024) setPreview({ hash: a.hash, uri: `data:${image};base64,${toBase64(bytes)}` });
-      else Alert.alert(a.name, `On this iPhone and verified (${formatSize(a.size)}). Open it from Drive to view or share it.`);
+      // Quick Look shows PDFs and documents; the bytes were verified by readBytes.
+      else await openInQuickLook(bytes, a.hash, a.name, a.mime).catch(() => Alert.alert(a.name, 'Quick Look could not open this file.'));
     } catch {
       // The availability line shows why.
     }
@@ -391,6 +393,17 @@ function Composer({ mail, draft, onDone, chooseContact }: { mail: Mail; draft: D
       mail.workspace.report((e as Error).message);
     }
   };
+  // A file from the Files app (On My iPhone, iCloud Drive, other providers).
+  const attachLocal = async () => {
+    try {
+      const chosen = await chooseLocalFile();
+      if (!chosen) return;
+      if ('problem' in chosen) mail.workspace.report(chosen.problem);
+      else await mail.attachBytes(doc, chosen.bytes, chosen.name, chosen.mime);
+    } catch {
+      mail.workspace.report('Could not open the Files picker.');
+    }
+  };
   const problems = mail.problemsFor(draft);
   const all = pickerList(draft.to, mail.people.picked, mail.people.known, mail.people.examples);
   return (
@@ -425,6 +438,7 @@ function Composer({ mail, draft, onDone, chooseContact }: { mail: Mail; draft: D
       />
       {draft.attachments.length > 0 && <AttachmentList mail={mail} record={draft} />}
       <View style={[s.row, { flexWrap: 'wrap' }]}>
+        <Btn text="Attach file" press={() => void attachLocal()} />
         <Btn text="Choose from Drive/Photos" press={() => void chooseFile()} />
         <Btn text="Your Drive and Photos files" press={() => setPicking(picking === 'files' ? null : 'files')} />
         <Btn text="Example file" press={() => void mail.attachExample(doc)} />

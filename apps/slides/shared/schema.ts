@@ -46,7 +46,8 @@ export const WARN_BYTES = 24 * 1024;
 export const FLUSH_MS = 450;
 
 export const DECK_PREFIX = 'slides.deck.';
-export const slidePrefix = (deck: string) => `slides.slide.${deck}.`;
+export const SLIDE_PREFIX = 'slides.slide.';
+export const slidePrefix = (deck: string) => `${SLIDE_PREFIX}${deck}.`;
 
 const ID = /^[0-9a-z]{6,24}$/;
 export const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
@@ -76,6 +77,12 @@ export const slideOf = (doc: string, deck: string) => {
   const p = slidePrefix(deck);
   const id = doc.startsWith(p) ? doc.slice(p.length) : '';
   return isId(id) ? id : null;
+};
+/** Deck and slide IDs from any slide document name, or null. */
+export const slideIds = (doc: string) => {
+  if (!doc.startsWith(SLIDE_PREFIX)) return null;
+  const [deck, slide, ...rest] = doc.slice(SLIDE_PREFIX.length).split('.');
+  return !rest.length && isId(deck) && isId(slide) ? { deck, slide } : null;
 };
 export const boxText = (box: string) => 'b.' + box;
 

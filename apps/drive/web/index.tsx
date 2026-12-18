@@ -43,14 +43,12 @@ import {
   assetSelected,
   checkSize,
   createFolder,
-  deleteForever,
   importFile,
   move,
   rename,
   resolveConflict,
   restoreRevision,
   saveAsCopy,
-  setKeep,
   setTrashed,
 } from '../shared/drive';
 import { ROOT, entryDoc, entryId, holdersOf, type Entry, type Revision } from '../shared/schema';
@@ -367,10 +365,7 @@ function Board({ w, space }: { w: Workspace; space: string }) {
                 )
                   return;
                 const docs = ids.map(entryDoc);
-                void drive.act(async () => {
-                  await deleteForever(w.data, space, docs);
-                  drive.forget(docs);
-                });
+                void drive.act(() => drive.deleteForever(docs));
               }}
             />
           ))}
@@ -419,7 +414,7 @@ function Badge({ a, kept }: { a: Availability | null; kept: boolean }) {
       <HardDrive size={15} />
     ) : a?.state === 'peer' ? (
       <CloudDownload size={15} />
-    ) : a?.state === 'transferring' ? (
+    ) : a?.state === 'transferring' || a?.state === 'checking' ? (
       <LoaderCircle size={15} className="spin" />
     ) : (
       <CloudOff size={15} />
@@ -773,16 +768,12 @@ function Details({
             <input
               type="checkbox"
               checked={kept}
-              onChange={(ev) =>
-                void drive.act(
-                  () => setKeep(w.data, space, e.doc, drive.me, ev.target.checked),
-                  [e.doc],
-                )
-              }
+              onChange={(ev) => void drive.act(() => drive.setKeep(e, ev.target.checked), [e.doc])}
             />
             Keep on this device
           </label>
         </div>
+        {!kept && drive.keepNote(e.doc) && <p className="drive-muted">{drive.keepNote(e.doc)}</p>}
       </div>
 
       <div className="drive-row drive-wrap">

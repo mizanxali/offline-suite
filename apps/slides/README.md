@@ -17,12 +17,15 @@ Decks of ordered slides with titles, text boxes, images, backgrounds and present
 | `shared/remote.ts` | The presentation protocol as pure state machines: packet validation, `Presenter`, `Remote` |
 | `shared/present.ts` | `PresenterLink` and `RemoteLink`: ephemeral sends, heartbeats, hellos and neighbour events over the injected workspace |
 | `shared/assets.ts` | `AssetTracker` (checking, local, peer, transferring and missing states, fetch, timeout, verify), labelled example images, image import |
+| `shared/cache.ts` | `SlideImageCache`: frees image bytes once no slide uses them, through Drive's shared rule (`apps/drive/shared/retention.ts`) |
+| `shared/export.ts` | Read-only `slideCacheUse` for that rule |
 | `shared/bytes.ts` | Re-exports SHA-256, image sniffing, CRC-32 and sizes from the shared `@suite/workspace/bytes`, plus a small PNG encoder |
 | `shared/useSlides.ts` | React hooks for both screens (React only) |
 | `web/index.tsx`, `web/slides.css` | macOS and web screen. CSS is scoped under `.slides-app` and `.sl-show` |
 | `ios/index.tsx` | React Native iPhone screen |
 | `tests/model.test.ts`, `tests/remote.test.ts` | Pure logic and in-memory fixture tests |
 | `tests/sync.test.ts` | Real SDK replica tests in Node |
+| `tests/cache.test.ts` | `files.has` availability and image eviction (fixture and real SDK replicas) |
 | `tests/browser.mjs`, `tests/harness/` | Two linked browser profiles in Chromium against the running dev server |
 
 ## Run
@@ -129,10 +132,12 @@ Slides consumes the contract's `Asset` (`hash`, `size`, `mime`, `name`, `holder`
 | Receiving from … / Waiting for … | A request is out. Its holder may be away; the SDK completes it on reconnect |
 | Missing: … | Reasons: no linked holder, holder away, declined/evicted, timeout, disconnected, bytes did not match, not an image, request refused. **Retry** |
 
+- **Availability.** The tracker asks the cache with `workspace.files.has` first, so a missing image shows as missing without reading anything. Present bytes are then read and verified before they count as local. A read that finds the bytes gone (evicted since) turns the image back to missing and fetches it again.
 - **Verification.** Bytes are verified on every read, using WebCrypto where it exists and the pure-TypeScript SHA-256 on Hermes (tested with `crypto.subtle` removed).
 - **Holders.** After a verified download, the device records itself in `holders`, so it can serve other devices while the original holder is away.
 - **Display.** The web uses a blob URL with the sniffed type. The iPhone writes the verified bytes to `Caches/slides-view/<hash>.img`.
 - **Unsafe content.** The replicated name and MIME type are display text only. Non-image bytes are never shown.
+- **Freeing bytes.** Slides has no "Keep on this device": every image on a slide is wanted on every device. `SlideImageCache` (mounted with the deck list while Slides is open) remembers which hashes each slide document shows. When an image is removed from a slide, or a slide or deck document is removed for good (`deleteDeckForever`, not offered by the screens yet, or a removal from another device), the hashes that disappeared go through Drive's shared rule (`apps/drive/shared/retention.ts`). Bytes are evicted only if no slide in any deck still shows them, Drive, Photos, Mail and Sites do not want them here, and either nothing points at the hash any more or another linked device holds it. This device's holder records for the hash are then withdrawn. **Deleted slides are restorable, so their images stay referenced, and so do the images of trashed decks.** Slides answers the rule with `slideCacheUse` (`shared/export.ts`). An image removed while Slides was closed is found at the next start through this device's leftover holder record on that slide. A slide document removed while Slides was closed is not found.
 
 ## Dependencies and permissions
 
@@ -151,9 +156,24 @@ No runtime permissions are requested. The iPhone import folder needs the same In
 4. **Mac full screen.** **Done** (integration session D): the Swift host sets `isElementFullscreenEnabled`. `npm run mac:smoke` checks `document.fullscreenEnabled`, but nobody has yet watched an audience view go full screen. The audience view calls `requestFullscreen` and falls back to a fixed overlay covering the window. Check that WKWebView allows element full screen (`WKPreferences.isElementFullscreenEnabled`). Otherwise the Swift host should offer a native full-screen toggle.
 5. **Message routing.** Slides packets arrive as `message_received` like every app's. Slides ignores anything that is not a valid `{ app: 'slides' }` packet. Chat and other listeners must likewise ignore messages without their own app tag. A shared routing helper in `@suite/workspace` would make this explicit, as Canvas also asked.
 6. **Live link list.** State is sent to every linked device, and devices without a live link refuse at once. If the workspace exposed which devices have a live session (`nearby` is discovery), the heartbeat could go only to those.
-7. **Shared file cache.** As Drive and Photos noted, `files.has(hash)` and eviction would make availability exact without reading whole files. **Done** (integration session B): `workspace.files.has(hash)` checks the cache without reading the bytes and `workspace.files.evict(hash)` drops them from this device only, on web (OPFS), iPhone (react-native-fs), Mac (`engine.py` RPC with the same key check as read and write), the replicas and the fixture. Adopting them in this app is still to do.
+7. ~~**Shared file cache.**~~ **Done:** `workspace.files.has` and `workspace.files.evict` (integration session B) are adopted. Availability asks `has` first, and images no slide uses are evicted under the cross-app rule in Drive's `shared/retention.ts`. **Open for the integration session:** move that rule to `@suite/workspace`, and decide whether the screens offer "Delete forever" for trashed decks (`deleteDeckForever` exists and is tested).
 
 ## Test results
+
+### Cache adoption (2026-12-18)
+
+Suite commit `0fe4a8b` plus uncommitted work from parallel sessions, SDK checkout `11afca84`, Node 24.18.1, macOS on Apple Silicon. Drive, Photos and Slides tests together: **83/83 pass**, three consecutive runs. Slides' share: model 9/9, remote 8/8, sync 8/8 and the new `tests/cache.test.ts` 4/4. `npm run typecheck` exits 0, and the tests type-check with a temporary config extending the root one.
+
+`tests/cache.test.ts`:
+- **Fixture:** a missing image is known from `has` with no read. A present one is read once and verified. Bytes evicted behind the tracker's back turn it to missing on the next read.
+- **Fixture:** one image on two slides of one deck and a slide of another. Removing it from one slide keeps the bytes. A deleted (restorable) slide and a trashed deck keep them. Deleting the trashed deck forever still keeps them for the deleted slide. Removing the image from that slide frees them and withdraws the holder records.
+- **Fixture:** removals made with no cache running are freed at the next start, except the image whose bytes are also a Drive file this device holds alone (last copy).
+- **Real SDK replicas:** the phone fetches a Mac image and records itself. Removing the image on the Mac frees the bytes on both devices and both holder records go.
+- The existing tracker test's fake file service now includes `has`.
+
+**Not run:** `useDecks` mounting `SlideImageCache` is type-checked only. No browser, Mac app, simulator or iPhone run. The iPhone display cache (`Caches/slides-view`) is not evicted with the bytes.
+
+### Earlier runs
 
 Run on 2026-12-18 on macOS (Apple Silicon), Node 24.18.1. Suite commit `811f130`, plus uncommitted work from parallel sessions. SDK checkout `11afca84`.
 
@@ -252,4 +272,4 @@ Bugs found by the Chromium run and fixed:
 - [ ] **No rich text.** No bullets, fonts or alignment, no shapes, no slide transitions or animations, and no themes beyond five backgrounds.
 - [ ] **Remote targeting.** One remote follows one presentation at a time. With two presenting devices it follows the first it hears until that one is out of reach. There is no picker.
 - [ ] **Deleted slides** are kept, and restorable, for the life of the deck. Their documents count toward the SDK's 1024-name budget per space, as every slide does.
-- [ ] **Cache eviction.** Image bytes are never evicted from the cache. There is no "Keep on this device" toggle, because slides fetch their images automatically when a holder is nearby.
+- [ ] **Cache eviction.** Images are freed only when no slide uses them. There is no "Keep on this device" toggle, because slides fetch their images automatically when a holder is nearby. Images of deleted slides and trashed decks stay until those are gone for good, which the screens do not offer yet.

@@ -28,7 +28,6 @@ import type { PhotoLibrary, LibraryState } from '../shared/library';
 import {
   addToAlbum,
   createAlbum,
-  deleteForever,
   removeFromAlbum,
   renameAlbum,
   setAlbumTrashed,
@@ -489,6 +488,7 @@ function Viewer({
             />
             Keep on this device
           </label>
+          {!kept && library.keepNote(photo.id) && <p className="photos-muted small">{library.keepNote(photo.id)}</p>}
           <p className="photos-muted small">
             {holders.length
               ? 'Held by ' + holders.map((h) => (h === self ? 'this device' : name(h))).join(', ')
@@ -548,7 +548,7 @@ function Viewer({
                 className="danger"
                 onClick={() => {
                   if (window.confirm('Delete this photo from every device? This cannot be undone.'))
-                    run(() => deleteForever(w.data, space, photo.doc), 'Could not delete the photo.');
+                    run(() => library.deleteForever(photo.id), 'Could not delete the photo.');
                 }}
               >
                 <Trash2 size={15} /> Delete forever

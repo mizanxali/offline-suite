@@ -254,8 +254,9 @@ export async function setTrashed(data: Documents, space: string, doc: string, tr
 
 /**
  * Removes entries from every replica. An entry edited concurrently on another
- * device comes back, which the screens report. Cached bytes stay on each
- * device: the shared file cache has no delete yet.
+ * device comes back, which the screens report. This removes records only:
+ * `useDrive` then frees the cached bytes with `releaseBytes` (retention.ts),
+ * which keeps them while Photos, Slides, Mail or Sites still use them.
  */
 export async function deleteForever(data: Documents, space: string, docs: string[]) {
   for (const doc of docs) await data.removeDoc(space, doc);
@@ -295,6 +296,14 @@ export async function recordHolder(
     changed.push(e.doc);
   }
   return changed;
+}
+
+/**
+ * Withdraws `address`'s holder claim for `hash` from every entry that lists
+ * it, for example after its bytes were evicted. Used by `retention.ts`.
+ */
+export async function withdrawHolder(data: Documents, space: string, address: string, hash: string) {
+  for (const e of await listEntries(data, space)) await dropHolder(data, space, e, hash, address);
 }
 
 /** Withdraws a holder claim this device can no longer back, such as a cleared cache. */

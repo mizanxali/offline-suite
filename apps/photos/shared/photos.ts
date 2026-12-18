@@ -194,6 +194,15 @@ export async function recordHolder(
   await data.flush(space, doc);
 }
 
+/**
+ * Withdraws `address`'s holder record for `hash` from every photo that lists
+ * it, for example after the bytes were evicted. Used by Drive's `retention.ts`.
+ */
+export async function withdrawPhotoHolder(data: Documents, space: string, address: string, hash: string) {
+  for (const p of await listPhotos(data, space))
+    if (p.holders[hash]?.includes(address)) await recordHolder(data, space, p.doc, hash, address, false);
+}
+
 async function setMeta(
   data: Documents,
   space: string,
@@ -225,9 +234,10 @@ export async function setKept(
 }
 
 /**
- * Removes the record from every device. Bytes stay in each device's file
- * cache, which Drive may share by hash. A concurrent edit elsewhere revives
- * the record, as the SDK documents for `removeDoc`.
+ * Removes the record from every device. A concurrent edit elsewhere revives
+ * the record, as the SDK documents for `removeDoc`. Records only:
+ * `PhotoLibrary.deleteForever` then frees the bytes unless another app (Drive
+ * may share the hash) still uses them.
  */
 export async function deleteForever(data: Documents, space: string, doc: string) {
   await data.removeDoc(space, doc);

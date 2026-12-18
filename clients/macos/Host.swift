@@ -1,4 +1,5 @@
 import AppKit
+import CoreLocation
 #if canImport(FoundationModels)
   import FoundationModels
 #endif
@@ -8,6 +9,14 @@ import WebKit
 
 private let origin = URL(string: "suite://app/index.html")!
 private let resources = Bundle.main.resourceURL!
+
+/// A blob URL the bundled page made (`blob:suite://app/<uuid>`), such as Drive's PDF preview.
+private func isAppBlob(_ url: URL?) -> Bool {
+  guard let url, url.scheme == "blob",
+    let inner = URL(string: String(url.absoluteString.dropFirst("blob:".count)))
+  else { return false }
+  return inner.scheme == origin.scheme && inner.host == origin.host
+}
 
 private func storeKey() throws -> Data {
   let match: [String: Any] = [
@@ -61,7 +70,7 @@ final class BundleFiles: NSObject, WKURLSchemeHandler {
       "Content-Type": mime,
       "Access-Control-Allow-Origin": "*",
       "Content-Security-Policy":
-        "default-src 'self' suite:; script-src 'self' suite:; style-src 'self' 'unsafe-inline' suite:; img-src 'self' suite: data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+        "default-src 'self' suite:; script-src 'self' suite:; style-src 'self' 'unsafe-inline' suite:; img-src 'self' suite: data: blob:; connect-src 'none'; object-src 'none'; frame-src blob:; base-uri 'none'; form-action 'none'",
     ]
     task.didReceive(
       HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers)!)
@@ -175,8 +184,123 @@ enum Assistant {
   #endif
 }
 
+// Device location for Maps' live location (apps/maps). WKWebView on macOS has
+// no public way to grant `navigator.geolocation`, so the host serves it from
+// Core Location: `Location.script` replaces the page's geolocation object with
+// one that calls `locationStart`/`locationStop` here and receives positions as
+// `suite-location` events. macOS asks once (TCC) with the usage text in
+// Info.plist. Updates run only while the page has a watcher.
+final class Location: NSObject, CLLocationManagerDelegate {
+  weak var view: WKWebView?
+  private var manager: CLLocationManager?
+  private var watching = false
+
+  static let script = """
+    (() => {
+      const bridge = window.webkit?.messageHandlers?.suite;
+      if (!bridge) return;
+      const watchers = new Map();
+      let next = 1, last = null;
+      const fault = (code, message) => ({ code, message, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+      const position = (d) => ({ timestamp: d.at, coords: { latitude: d.lat, longitude: d.lon, accuracy: d.acc,
+        altitude: null, altitudeAccuracy: null, heading: null, speed: null } });
+      const call = (method) => bridge.postMessage({ method, args: [] }).catch(() => {});
+      addEventListener('suite-location', (e) => {
+        const d = e.detail;
+        last = d.error ? null : d;
+        for (const w of [...watchers.values()]) d.error ? w.fail?.(fault(d.error, d.message)) : w.ok(position(d));
+      });
+      const geolocation = {
+        watchPosition(ok, fail) {
+          const id = next++;
+          watchers.set(id, { ok, fail });
+          if (watchers.size === 1) call('locationStart');
+          else if (last) setTimeout(() => watchers.has(id) && ok(position(last)), 0);
+          return id;
+        },
+        clearWatch(id) {
+          if (watchers.delete(id) && !watchers.size) { last = null; call('locationStop'); }
+        },
+        getCurrentPosition(ok, fail) {
+          const id = geolocation.watchPosition(
+            (p) => { geolocation.clearWatch(id); ok(p); },
+            (e) => { geolocation.clearWatch(id); fail?.(e); });
+        },
+      };
+      Object.defineProperty(Navigator.prototype, 'geolocation', { configurable: true, get: () => geolocation });
+    })();
+    """
+
+  /// Handles a location bridge method and returns true, or returns false for any other method.
+  func handle(_ method: String, reply: Reply) -> Bool {
+    switch method {
+    case "locationStart": start()
+    case "locationStop": stop()
+    default: return false
+    }
+    reply(NSNull(), nil)
+    return true
+  }
+
+  func start() {
+    watching = true
+    guard CLLocationManager.locationServicesEnabled() else {
+      send(error: 2, "Location Services are off in System Settings.")
+      return
+    }
+    let manager = self.manager ?? CLLocationManager()
+    self.manager = manager
+    manager.delegate = self
+    manager.desiredAccuracy = kCLLocationAccuracyBest
+    apply(manager)
+  }
+
+  func stop() {
+    watching = false
+    manager?.stopUpdatingLocation()
+  }
+
+  private func apply(_ manager: CLLocationManager) {
+    guard watching else { return }
+    switch manager.authorizationStatus {
+    case .notDetermined: manager.requestWhenInUseAuthorization()
+    case .denied, .restricted:
+      manager.stopUpdatingLocation()
+      send(error: 1, "Location access is off for Offline Suite in System Settings.")
+    default: manager.startUpdatingLocation()
+    }
+  }
+
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { apply(manager) }
+
+  func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    guard watching, let fix = locations.last, fix.horizontalAccuracy >= 0 else { return }
+    send([
+      "lat": fix.coordinate.latitude, "lon": fix.coordinate.longitude, "acc": fix.horizontalAccuracy,
+      "at": fix.timestamp.timeIntervalSince1970 * 1000,
+    ])
+  }
+
+  func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    guard watching else { return }
+    switch (error as? CLError)?.code {
+    case .locationUnknown: return  // Transient: Core Location keeps trying.
+    case .denied: send(error: 1, "Location access is off for Offline Suite in System Settings.")
+    default: send(error: 2, "This Mac has no position right now.")
+    }
+  }
+
+  private func send(error code: Int, _ message: String) { send(["error": code, "message": message]) }
+  private func send(_ detail: [String: Any]) {
+    view?.callAsyncJavaScript(
+      "window.dispatchEvent(new CustomEvent('suite-location',{detail:detail}))",
+      arguments: ["detail": detail], in: nil, in: .page, completionHandler: nil)
+  }
+}
+
 final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
   weak var view: WKWebView?
+  let location = Location()
   private let child = Process()
   private let input = Pipe()
   private let output = Pipe()
@@ -248,6 +372,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       return
     }
     if Assistant.handle(method, args, reply: reply) { return }
+    if location.handle(method, reply: reply) { return }
     serial += 1
     let id = serial
     pending[id] = reply
@@ -409,6 +534,10 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     configuration.setURLSchemeHandler(BundleFiles(), forURLScheme: "suite")
     configuration.userContentController.addScriptMessageHandler(
       bridge, contentWorld: .page, name: "suite")
+    configuration.userContentController.addUserScript(
+      WKUserScript(
+        source: Location.script, injectionTime: .atDocumentStart, forMainFrameOnly: true,
+        in: .page))
     configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
     // Slides' audience view calls requestFullscreen.
     configuration.preferences.isElementFullscreenEnabled = true
@@ -420,6 +549,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     web.navigationDelegate = self
     web.uiDelegate = self
     bridge.view = web
+    bridge.location.view = web
     window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1160, height: 830),
       styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false
@@ -492,6 +622,16 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
       decisionHandler(.download)
       return
     }
+    // Drive's PDF preview: an iframe showing a blob URL the bundled page made.
+    // Only the app page may start it, only into a subframe, and only for its
+    // own blobs. Every other navigation stays blocked.
+    if let target = action.targetFrame, !target.isMainFrame, isAppBlob(action.request.url),
+      action.sourceFrame.isMainFrame, action.sourceFrame.request.url?.host == origin.host,
+      action.sourceFrame.request.url?.scheme == origin.scheme
+    {
+      decisionHandler(.allow)
+      return
+    }
     decisionHandler(
       action.request.url == origin && action.targetFrame?.isMainFrame == true ? .allow : .cancel)
   }
@@ -500,7 +640,10 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
   ) {
     download.delegate = downloads
   }
-  func webViewWebContentProcessDidTerminate(_ view: WKWebView) { view.reload() }
+  func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+    bridge.location.stop()
+    view.reload()
+  }
   // Meet's calls (apps/meet): the bundled page may use the camera and microphone
   // without a second WebKit prompt. macOS still asks once per app (TCC), using
   // the usage strings in Info.plist, and the page releases both when a call ends.
@@ -533,30 +676,49 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
   func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
     guard smoke else { return }
     // Two downloads with the same name must land as two files, the second renamed.
+    // A third comes from an anchor never added to the page (Mail's Open).
     let expected = "Offline Suite download 🌍"
     var saved = [URL?]()
     var page: [String: Any]?
+    var pdfDrawn: Bool?
     func finish() {
-      guard let page, saved.count == 2 else { return }
+      guard let page, let pdfDrawn, saved.count == 3 else { return }
       let files = saved.compactMap { $0 }
       let names = Set(files.map(\.lastPathComponent))
       let contents = files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
       if page["tiles"] as? Int == 17, page["fullscreen"] as? Bool == true,
         page["media"] as? Bool == true, page["rtc"] as? Bool == true,
-        names == ["smoke check.txt", "smoke check 2.txt"], contents == [expected, expected]
+        page["pdfFrame"] as? Bool == true, page["frameBlocked"] as? Bool == true, pdfDrawn,
+        page["location"] as? Bool == true,
+        names == ["smoke check.txt", "smoke check 2.txt", "mail open.txt"],
+        contents == [expected, expected, expected]
       {
         print(
-          "PASS native workspace, SDK save, QR, 17 launcher entries, element full screen, blob downloads without overwrite, media capture API and a WebRTC loopback without ICE servers"
+          "PASS native workspace, SDK save, QR, 17 launcher entries, element full screen, blob downloads without overwrite (attached and detached anchors), a blob PDF drawn in an iframe with other frames blocked, the Core Location bridge, media capture API and a WebRTC loopback without ICE servers"
         )
         NSApp.terminate(nil)
       } else {
-        print("Smoke failure", page, names.sorted(), contents.count)
+        print("Smoke failure", page, "pdf drawn:", pdfDrawn, names.sorted(), contents.count)
         exit(1)
       }
     }
     downloads.finished = { url in
       saved.append(url)
       finish()
+    }
+    // The PDF page is solid red, so a drawn preview turns most of the frame red.
+    func checkPDF(_ rect: CGRect, tries: Int) {
+      let config = WKSnapshotConfiguration()
+      config.rect = rect
+      view.takeSnapshot(with: config) { image, _ in
+        let red = image.map(Host.redShare) ?? 0
+        if red > 0.25 || tries <= 0 {
+          pdfDrawn = red > 0.25
+          finish()
+        } else {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { checkPDF(rect, tries: tries - 1) }
+        }
+      }
     }
     view.callAsyncJavaScript(
       """
@@ -598,12 +760,49 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
         await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription);
         const rtc=await new Promise(resolve=>{ channel.onopen=()=>resolve(true); setTimeout(()=>resolve(false),8000) });
         a.close(); b.close();
-        return { tiles: document.querySelectorAll('.tile').length, fullscreen: document.fullscreenEnabled, media, rtc };
+        // Mail's Open: an anchor that is never added to the document still downloads.
+        { const d=document.createElement('a'); d.href=url; d.download='mail open.txt'; d.click(); }
+        // Drive's preview: a blob PDF loads in an iframe; a frame of anything else stays blocked.
+        const soon = async (check, ms) => { for (let t=0; t<ms; t+=50) { if (check()) return true; await new Promise(r=>setTimeout(r,50)) } return check() };
+        const urlOf = f => { try { return f.contentDocument?.URL ?? '' } catch { return '' } };
+        const objs=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Kids[3 0 R]/Count 1>>','<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R>>'];
+        const ink='1 0 0 rg 0 0 300 300 re f';
+        objs.push(`<</Length ${ink.length}>>\\nstream\\n${ink}\\nendstream`);
+        let pdf='%PDF-1.4\\n'; const offsets=[];
+        objs.forEach((o,i)=>{ offsets.push(pdf.length); pdf+=`${i+1} 0 obj\\n${o}\\nendobj\\n` });
+        const xref=pdf.length;
+        pdf+=`xref\\n0 ${objs.length+1}\\n0000000000 65535 f \\n`+offsets.map(o=>String(o).padStart(10,'0')+' 00000 n \\n').join('')+`trailer\\n<</Size ${objs.length+1}/Root 1 0 R>>\\nstartxref\\n${xref}\\n%%EOF\\n`;
+        const pdfUrl=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
+        const frame=document.createElement('iframe');
+        frame.style.cssText='position:fixed;left:40px;top:40px;width:420px;height:420px;border:0;z-index:2147483647;background:#fff';
+        document.body.append(frame);
+        frame.src=pdfUrl;
+        const pdfFrame=await soon(()=>urlOf(frame)===pdfUrl, 8000);
+        const other=document.createElement('iframe');
+        document.body.append(other);
+        other.src='suite://app/index.html';
+        await new Promise(r=>setTimeout(r,800));
+        const frameBlocked=urlOf(other)!=='suite://app/index.html';
+        other.remove();
+        // Maps: geolocation comes from the host's Core Location bridge. Stopping
+        // checks the round trip without asking for permission.
+        const location=!(navigator.geolocation instanceof Geolocation) && typeof navigator.geolocation.watchPosition==='function'
+          && (await window.webkit.messageHandlers.suite.postMessage({method:'locationStop',args:[]}))===null;
+        const box=frame.getBoundingClientRect();
+        return { tiles: document.querySelectorAll('.tile').length, fullscreen: document.fullscreenEnabled, media, rtc,
+          pdfFrame, frameBlocked, location, pdfRect: [box.x+60, box.y+60, box.width-120, box.height-120] };
       """, arguments: ["expected": expected], in: nil, in: .page
     ) { result in
       if case .success(let value as [String: Any]) = result {
         page = value
-        finish()
+        if let r = value["pdfRect"] as? [Double], r.count == 4 {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            checkPDF(CGRect(x: r[0], y: r[1], width: r[2], height: r[3]), tries: 12)
+          }
+        } else {
+          pdfDrawn = false
+          finish()
+        }
       } else {
         view.evaluateJavaScript("document.body.innerText.slice(0,400)") { text, _ in
           print("Smoke failure", text ?? "page unavailable")
@@ -611,6 +810,27 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
         }
       }
     }
+  }
+}
+
+extension Host {
+  /// The share of clearly red pixels in a snapshot, sampled every fourth pixel. WebKit
+  /// draws the PDF's pure red a little darker, about 0.67 in sRGB.
+  static func redShare(_ image: NSImage) -> Double {
+    guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return 0 }
+    let bitmap = NSBitmapImageRep(cgImage: cg)
+    var red = 0
+    var total = 0
+    for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
+      for x in stride(from: 0, to: bitmap.pixelsWide, by: 4) {
+        guard let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+        total += 1
+        if c.redComponent > 0.45, c.greenComponent < c.redComponent / 3, c.blueComponent < c.redComponent / 3 {
+          red += 1
+        }
+      }
+    }
+    return total == 0 ? 0 : Double(red) / Double(total)
   }
 }
 

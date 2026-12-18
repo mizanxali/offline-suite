@@ -342,7 +342,8 @@ test('attachments: availability, verified reads, the asset contract and read-onl
     assert.deepEqual(
       sources.map((s) => [s.app, s.asset.name, s.asset.holder, s.holders]),
       [
-        ['drive', 'Report.pdf', me, [B, me].sort()],
+        // Drive counts the uploader (rev_by B) only when no device has reported holding the bytes.
+        ['drive', 'Report.pdf', me, [me]],
         ['photos', 'Mac.jpg', B, [B]],
       ],
     );

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Workspace } from '@suite/workspace';
 import { useWorkspace } from '@suite/ui';
+import { deleteForeverAndFree, setKeepHere } from './cache';
 import { DriveError, dropHolder, listEntries, readEntry, recordHolder } from './drive';
+import { releaseBytes, type Release } from './retention';
 import { PREFIX, holdersOf, type Entry, type Revision } from './schema';
 import { Transfers, TransferError, type Availability } from './transfers';
 import { buildTree } from './tree';
@@ -19,6 +21,8 @@ export function useDrive(w: Workspace, space: string) {
   // The last entry another device deleted forever, so an open view can say why it closed.
   const [gone, setGone] = useState<string | null>(null);
   const removed = useRef(new Set<string>());
+  // What turning "Keep on this device" off did, per entry document.
+  const [notes, setNotes] = useState<ReadonlyMap<string, string>>(new Map());
   const alive = useRef(true);
   const latest = useRef(entries);
   latest.current = entries;
@@ -38,6 +42,21 @@ export function useDrive(w: Workspace, space: string) {
     return () => transfers.close();
   }, [transfers]);
   const version = useSyncExternalStore(transfers.subscribe, transfers.getVersion);
+
+  const evicted = useCallback(
+    (out: Release[]) => {
+      for (const r of out) if (r.evict) transfers.markEvicted(r.hash);
+      return out;
+    },
+    [transfers],
+  );
+  /** Frees bytes no app wants here any more (retention.ts) and updates availability. */
+  const release = useCallback(
+    async (hashes: Iterable<string>) => evicted(await releaseBytes(w, space, hashes)),
+    [w, space, evicted],
+  );
+  const releaseRef = useRef(release);
+  releaseRef.current = release;
 
   const put = useCallback((doc: string, entry: Entry | null) => {
     if (!alive.current) return;
@@ -85,9 +104,17 @@ export function useDrive(w: Workspace, space: string) {
         if (removed.current.delete(doc)) setRevived((s) => new Set(s).add(doc));
         void refresh(doc);
       } else if (e.type === 'data_doc_removed') {
+        const was = latest.current.get(doc);
         removed.current.add(doc);
         put(doc, null);
-        if (e.by === 'peer') setGone(doc);
+        if (e.by === 'peer') {
+          setGone(doc);
+          // Deleted forever on another device: free this device's copy too.
+          if (was)
+            void releaseRef
+              .current(was.revisions.map((r) => r.hash))
+              .catch(() => undefined);
+        }
       }
     });
     void loadAll();
@@ -100,8 +127,10 @@ export function useDrive(w: Workspace, space: string) {
   const list = useMemo(() => [...entries.values()], [entries]);
   const tree = useMemo(() => buildTree(list), [list]);
 
-  // Check the cache once for each version this device has not claimed, for
-  // example bytes Photos saved under the same hash.
+  // Ask the cache (`files.has`, no read) once per version and session, and
+  // make this device's holder records match the answer: claim bytes that are
+  // here (for example saved by Photos under the same hash) and withdraw a
+  // claim the cache cannot back (evicted by another app, or cleared storage).
   const checked = useRef(new Set<string>());
   useEffect(() => {
     let active = true;
@@ -109,10 +138,19 @@ export function useDrive(w: Workspace, space: string) {
       for (const e of list)
         for (const rev of e.current ? [e.current, ...e.conflicts] : []) {
           if (!active) return;
-          if (checked.current.has(rev.hash) || e.holders[rev.hash]?.includes(me)) continue;
+          if (checked.current.has(rev.hash)) continue;
           checked.current.add(rev.hash);
-          if (await transfers.check(rev.hash))
-            await recordHolder(w.data, space, [e], rev.hash, me).then(() => refresh(e.doc));
+          const here = await transfers.check(rev.hash);
+          const all = latest.current.values();
+          if (here) {
+            const docs = await recordHolder(w.data, space, all, rev.hash, me);
+            docs.forEach((d) => void refresh(d));
+          } else
+            for (const x of all)
+              if (x.holders[rev.hash]?.includes(me)) {
+                await dropHolder(w.data, space, x, rev.hash, me);
+                void refresh(x.doc);
+              }
         }
     })().catch(() => undefined);
     return () => {
@@ -125,7 +163,7 @@ export function useDrive(w: Workspace, space: string) {
     for (const e of list) {
       if (!e.keep.includes(me) || tree.inTrash(e.id)) continue;
       for (const rev of e.current ? [e.current, ...e.conflicts] : []) {
-        const status = transfers.status(rev, holdersOf(e, rev), e.holders[rev.hash]?.includes(me));
+        const status = transfers.status(rev, holdersOf(e, rev));
         if (status.state === 'peer' && !status.note)
           void transfers.download(rev, holdersOf(e, rev)).catch(() => undefined);
       }
@@ -134,9 +172,7 @@ export function useDrive(w: Workspace, space: string) {
 
   const status = useCallback(
     (entry: Entry, rev: Revision | null = entry.current): Availability | null =>
-      rev
-        ? transfers.status(rev, holdersOf(entry, rev), entry.holders[rev.hash]?.includes(me))
-        : null,
+      rev ? transfers.status(rev, holdersOf(entry, rev)) : null,
     // `version` changes whenever a transfer does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [transfers, me, version, net.nearby, net.devices],
@@ -187,6 +223,41 @@ export function useDrive(w: Workspace, space: string) {
     [put],
   );
 
+  /**
+   * "Keep on this device". Turning it off frees this device's copy of every
+   * version when the cache rule allows (retention.ts): another device holds
+   * it and no other app wants it here. The result is kept as a note.
+   */
+  const setKeep = useCallback(
+    async (entry: Entry, on: boolean): Promise<Release[]> => {
+      const { releases, note } = await setKeepHere(w, space, entry, on, (a) => deviceLabel(a, me));
+      evicted(releases);
+      setNotes((n) => {
+        const next = new Map(n);
+        if (note) next.set(entry.doc, note);
+        else next.delete(entry.doc);
+        return next;
+      });
+      await refresh(entry.doc);
+      return releases;
+    },
+    [w, space, me, evicted, refresh],
+  );
+
+  /**
+   * Delete forever: removes the entries everywhere, then frees the bytes of
+   * every version on this device unless another app still uses them.
+   */
+  const deleteForever = useCallback(
+    async (docs: string[]) => {
+      const entries = docs.map((d) => latest.current.get(d)).filter((e): e is Entry => !!e);
+      const out = await deleteForeverAndFree(w, space, entries);
+      forget(docs);
+      return evicted(out);
+    },
+    [w, space, forget, evicted],
+  );
+
   return {
     me,
     net,
@@ -201,6 +272,10 @@ export function useDrive(w: Workspace, space: string) {
     act,
     refresh,
     forget,
+    setKeep,
+    deleteForever,
+    /** What turning "Keep on this device" off did for this entry, if anything. */
+    keepNote: (doc: string) => notes.get(doc) ?? null,
     revived,
     dismissRevived: (doc: string) =>
       setRevived((s) => {
@@ -224,6 +299,8 @@ export function deviceLabel(address: string, me: string) {
 export function availabilityLabel(a: Availability | null) {
   if (!a) return 'Empty';
   switch (a.state) {
+    case 'checking':
+      return 'Checking this device…';
     case 'local':
       return 'On this device';
     case 'peer':

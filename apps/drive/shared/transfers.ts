@@ -8,6 +8,8 @@ import { GROUP_LIMIT } from './schema';
 // person-facing states, timeouts, retries and a second hash check on read.
 
 export type Availability =
+  /** This device's cache has not answered yet. */
+  | { state: 'checking' }
   /** The bytes are in this device's cache. */
   | { state: 'local' }
   /** Not here, but a linked device that holds them is connected now. */
@@ -46,13 +48,14 @@ export function explain(reason: string) {
 
 /**
  * Pure availability rule, shared by both screens and tested directly.
- * `holders` are the devices that reported holding the bytes.
+ * `holders` are the devices that reported holding the bytes. `local` is the
+ * answer of this device's cache (`files.has`), null until it answered.
  */
 export function availability(
   ref: Ref,
   holders: string[],
   net: Reachability,
-  local: boolean,
+  local: boolean | null,
   pending?: { holder: string; since: number },
   failure?: string,
 ): Availability {
@@ -64,6 +67,7 @@ export function availability(
       since: pending.since,
       direct: ref.size > GROUP_LIMIT,
     };
+  if (local === null && !failure) return { state: 'checking' };
   const others = holders.filter((h) => h !== net.address);
   const linked = others.filter((h) => net.devices.includes(h));
   const reachable = linked.filter((h) => net.nearby.includes(h));
@@ -107,8 +111,9 @@ export type TransferOptions = {
 };
 
 export class Transfers {
-  private local = new Set<string>();
-  private missing = new Set<string>();
+  /** hash -> whether this device's cache has the bytes, as `files.has` last answered. */
+  private known = new Map<string, boolean>();
+  private asking = new Map<string, Promise<boolean>>();
   private pending = new Map<string, Pending>();
   private failures = new Map<string, string>();
   private listeners = new Set<() => void>();
@@ -166,9 +171,8 @@ export class Transfers {
   };
 
   private saved(hash: string) {
-    const fresh = !this.local.has(hash);
-    this.local.add(hash);
-    this.missing.delete(hash);
+    const fresh = this.known.get(hash) !== true;
+    this.known.set(hash, true);
     this.failures.delete(hash);
     const p = this.pending.get(hash);
     if (p) {
@@ -191,37 +195,73 @@ export class Transfers {
     this.changed();
   }
 
+  private know(hash: string, here: boolean) {
+    if (this.known.get(hash) === here) return;
+    this.known.set(hash, here);
+    this.changed();
+  }
+
   /** Marks bytes this device just stored itself, such as an import. */
   markLocal(hash: string) {
-    this.local.add(hash);
-    this.missing.delete(hash);
+    this.known.set(hash, true);
     this.failures.delete(hash);
     this.changed();
   }
 
-  /** Known to be in the cache this session. */
-  isLocal(hash: string) {
-    return this.local.has(hash);
-  }
-  /** Checked and found missing from the cache this session. */
-  isMissing(hash: string) {
-    return this.missing.has(hash);
-  }
-
-  /** Looks in the cache without fetching. Records the answer. */
-  async check(hash: string) {
-    if (this.local.has(hash)) return true;
-    const bytes = await this.w.files.read(hash).catch(() => null);
-    if (bytes) this.local.add(hash);
-    else this.missing.add(hash);
+  /** Marks bytes this device just evicted. */
+  markEvicted(hash: string) {
+    this.known.set(hash, false);
+    this.failures.delete(hash);
     this.changed();
-    return !!bytes;
   }
 
-  status(ref: Ref, holders: string[], claimedHere = false): Availability {
+  /** The cache answered that the bytes are here. */
+  isLocal(hash: string) {
+    return this.known.get(hash) === true;
+  }
+  /** The cache answered that the bytes are not here. */
+  isMissing(hash: string) {
+    return this.known.get(hash) === false;
+  }
+
+  /**
+   * Asks this device's cache whether it has the bytes, without reading them
+   * (`files.has`). Records the answer. Not a hash check: `read` verifies.
+   */
+  check(hash: string): Promise<boolean> {
+    const running = this.asking.get(hash);
+    if (running) return running;
+    const ask = this.w.files
+      .has(hash)
+      .catch(() => false)
+      .then((here) => {
+        this.asking.delete(hash);
+        // Bytes that arrived meanwhile win over an older "no".
+        if (!here && this.known.get(hash) === true) return true;
+        this.know(hash, here);
+        return here;
+      });
+    this.asking.set(hash, ask);
+    return ask;
+  }
+
+  /**
+   * Where the bytes are. Until the cache has answered for this hash the state
+   * is `checking`, and the question is asked here, so every shown file gets
+   * an exact answer. A holder record is never taken as proof.
+   */
+  status(ref: Ref, holders: string[]): Availability {
     const p = this.pending.get(ref.hash);
-    const here = this.local.has(ref.hash) || (claimedHere && !this.missing.has(ref.hash));
-    return availability(ref, holders, this.w.snapshot(), here, p, this.failures.get(ref.hash));
+    const here = this.known.get(ref.hash);
+    if (here === undefined && !this.closed) void this.check(ref.hash);
+    return availability(
+      ref,
+      holders,
+      this.w.snapshot(),
+      here ?? null,
+      p,
+      this.failures.get(ref.hash),
+    );
   }
 
   /**
@@ -230,7 +270,7 @@ export class Transfers {
    * the holder declines, disconnects or does not answer in time.
    */
   download(ref: Ref, holders: string[]) {
-    if (this.local.has(ref.hash)) return Promise.resolve();
+    if (this.known.get(ref.hash) === true) return Promise.resolve();
     const existing = this.pending.get(ref.hash);
     if (existing)
       return new Promise<void>((resolve, reject) => existing.waiters.push({ resolve, reject }));
@@ -270,22 +310,16 @@ export class Transfers {
   async read(ref: Ref) {
     const bytes = await this.w.files.read(ref.hash);
     if (!bytes) {
-      this.local.delete(ref.hash);
-      this.missing.add(ref.hash);
-      this.changed();
+      this.know(ref.hash, false);
       return null;
     }
     if (!(await matches(bytes, ref))) {
-      this.local.delete(ref.hash);
+      this.known.set(ref.hash, false);
       this.failures.set(ref.hash, 'damaged');
       this.changed();
       throw new TransferError('damaged');
     }
-    if (!this.local.has(ref.hash)) {
-      this.local.add(ref.hash);
-      this.missing.delete(ref.hash);
-      this.changed();
-    }
+    this.know(ref.hash, true);
     return bytes;
   }
 

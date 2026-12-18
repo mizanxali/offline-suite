@@ -271,7 +271,11 @@ test('asset tracker: missing bytes, bytes that do not match their hash, and a ho
   const good = exampleBytes('amber');
   const ref = { hash: hex(good), size: good.length, name: 'x.png', mime: 'image/png' };
   // A cache that returns other bytes under this hash, as after corruption.
-  const files = { ...w.files, read: async (h: string) => (h === ref.hash ? exampleBytes('sea') : null) } as unknown as typeof w.files;
+  const files = {
+    has: async (h: string) => h === ref.hash,
+    read: async (h: string) => (h === ref.hash ? exampleBytes('sea') : null),
+    request: (...a: Parameters<typeof w.files.request>) => w.files.request(...a),
+  } as unknown as typeof w.files;
   const host = { files, onEvent: w.onEvent, snapshot: w.snapshot };
   const t = new AssetTracker(host, space, { tickMs: 0 });
   t.start();

@@ -3,6 +3,7 @@ import type { Documents } from '@suite/workspace';
 import { chooseHolder, matchesAccept, type Reach } from '@suite/workspace/pick';
 import { guessMime } from './bytes';
 import { listEntries, readEntry } from './drive';
+import type { HashUses } from './retention';
 import { entryDoc, holdersOf, type Entry } from './schema';
 import { buildTree } from './tree';
 
@@ -111,4 +112,37 @@ export async function readDriveAsset(data: Documents, space: string, id: string,
 /** The `Asset` to hand over once this device's cache was checked: itself as holder when the bytes are here. */
 export function driveAssetFor(item: DriveAsset, net: Reach, local: boolean): Asset {
   return { ...item.asset, holder: chooseHolder(item.holders, net, local) };
+}
+
+/**
+ * Whether Drive wants each hash kept on this device, for the cache rule in
+ * `retention.ts`. Read-only. `referenced`: any revision of any entry,
+ * trashed or not, points at it. `keepHere`: an entry this device keeps
+ * ("Keep on this device") has it as its current or a conflicting version.
+ * `holders`: the devices Drive's records explicitly list (the uploader is not
+ * assumed).
+ */
+export async function driveCacheUse(
+  data: Documents,
+  space: string,
+  address: string,
+  hashes: readonly string[],
+): Promise<HashUses> {
+  const entries = await listEntries(data, space);
+  const out: HashUses = new Map(
+    hashes.map((h) => [h, { referenced: false, keepHere: false, holders: [] as string[] }]),
+  );
+  for (const e of entries) {
+    const tips = e.current ? [e.current, ...e.conflicts] : [];
+    const kept = e.keep.includes(address);
+    for (const rev of e.revisions) {
+      const use = out.get(rev.hash);
+      if (!use) continue;
+      use.referenced = true;
+      if (kept && tips.some((t) => t.id === rev.id)) use.keepHere = true;
+      for (const h of e.holders[rev.hash] ?? []) if (!use.holders.includes(h)) use.holders.push(h);
+    }
+  }
+  for (const use of out.values()) use.holders.sort();
+  return out;
 }

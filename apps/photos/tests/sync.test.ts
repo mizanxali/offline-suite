@@ -119,7 +119,7 @@ test('an original over 1 MiB is fetched over a direct session on request', async
   try {
     const original = jpeg(1536 * 1024, 3);
     const doc = await phoneLib.add({ bytes: original, name: 'big.jpg', mime: 'image/jpeg' });
-    await net.waitFor(() => macLib.availability(photoOn(macLib, doc)!, 'thumb').status === 'local', 'thumbnail');
+    await net.waitFor(() => !!photoOn(macLib, doc) && macLib.availability(photoOn(macLib, doc)!, 'thumb').status === 'local', 'thumbnail');
     const id = photoOn(macLib, doc)!.id;
     await macLib.requestOriginal(id);
     await net.waitFor(() => macLib.availability(photoOn(macLib, doc)!, 'original').status === 'local', 'large original', 30000);
@@ -204,6 +204,9 @@ test('missing bytes, an away holder and retry', async () => {
     // A record that names bytes the phone does not have: the phone declines.
     const ghost = jpeg(40_000, 5);
     const doc = await phoneLib.add({ bytes: jpeg(300, 9), name: 'ghost.jpg', mime: 'image/jpeg' });
+    // With Photos closed on the phone nothing asks its cache, so the false claim stays
+    // (a running library withdraws it: see model.test.ts).
+    await phoneLib.close();
     const ghostHash = sha256(ghost);
     await phone.data.mapSet(space, doc, 'files', 'original', { kind: 'attachment', hash: ghostHash, size: ghost.length, name: 'ghost.jpg', mime: 'image/jpeg' });
     await phone.data.mapSet(space, doc, 'holders', ghostHash + ':' + phoneAddr, { kind: 'int', value: 1 });

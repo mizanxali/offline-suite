@@ -294,7 +294,7 @@ test('selecting a photo publishes the asset.selected contract', async () => {
   await w.close();
 });
 
-test('a stale belief that this device holds an original is corrected on read', async () => {
+test('a holder record this device cannot back is withdrawn when the library asks the cache', async () => {
   const { w, space, data, self } = await fixture();
   const doc = await addPhoto(w, space, { bytes: bytes(10), name: 'x', mime: 'image/png' }, undefined, 'st');
   // Another record claims a hash this device never stored.
@@ -304,11 +304,10 @@ test('a stale belief that this device holds an original is corrected on read', a
   await data.flush(space, doc);
   const lib = new PhotoLibrary(w, space);
   await lib.start();
-  const p = lib.photo('st')!;
-  assert.equal(lib.availability(p, 'original').status, 'local');
-  assert.equal(await lib.read(ghost), null);
+  // The cache (`files.has`) says no, so the record alone never shows as local, and it is withdrawn.
   assert.equal(lib.availability(lib.photo('st')!, 'original').status, 'unavailable');
   assert.equal((await readPhoto(data, space, doc))!.holders[ghost], undefined);
+  assert.equal(await lib.read(ghost), null);
   await lib.close();
   await w.close();
 });

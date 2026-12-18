@@ -2,6 +2,7 @@ import type { Asset } from '@suite/contracts';
 import type { Documents } from '@suite/workspace';
 import { chooseHolder, matchesAccept, type Reach } from '@suite/workspace/pick';
 import { listAlbums, listPhotos, readPhoto } from './photos';
+import type { HashUses } from '../../drive/shared/retention';
 import { mimeFromName, photoDoc, sortPhotos, type Photo, type Ref } from './schema';
 
 // The Photos producer interface for Mail, Slides, Sites, Docs and the shell's
@@ -121,4 +122,36 @@ export async function readPhotoAsset(data: Documents, space: string, id: string,
 /** The `Asset` to hand over once this device's cache was checked: itself as holder when the bytes are here. */
 export function photoAssetFor(item: PhotoAsset, net: Reach, local: boolean): Asset {
   return { ...item.asset, holder: chooseHolder(item.holders, net, local) };
+}
+
+/**
+ * Whether Photos wants each hash kept on this device, for the cache rule in
+ * Drive's `retention.ts`. Read-only. `referenced`: a photo, trashed or not,
+ * has it as its original or thumbnail. `keepHere`: it is a thumbnail
+ * (thumbnails always stay), or the original of a photo this device keeps
+ * ("Keep on this device"). `holders`: the devices the photo records list.
+ */
+export async function photoCacheUse(
+  data: Documents,
+  space: string,
+  address: string,
+  hashes: readonly string[],
+): Promise<HashUses> {
+  const out: HashUses = new Map(
+    hashes.map((h) => [h, { referenced: false, keepHere: false, holders: [] as string[] }]),
+  );
+  for (const p of await listPhotos(data, space)) {
+    for (const [ref, keep] of [
+      [p.original, p.kept.includes(address)],
+      [p.thumb, true],
+    ] as const) {
+      const use = ref && out.get(ref.hash);
+      if (!use) continue;
+      use.referenced = true;
+      if (keep) use.keepHere = true;
+      for (const h of p.holders[ref.hash] ?? []) if (!use.holders.includes(h)) use.holders.push(h);
+    }
+  }
+  for (const use of out.values()) use.holders.sort();
+  return out;
 }

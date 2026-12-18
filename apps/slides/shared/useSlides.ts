@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { Asset } from '@suite/contracts';
 import type { Workspace } from '@suite/workspace';
 import { AssetTracker } from './assets';
+import { SlideImageCache } from './cache';
 import { createDeck, listDecks, trashDeck } from './deck';
 import { PresenterLink, RemoteLink } from './present';
 import { Presenter, Remote } from './remote';
@@ -38,6 +39,12 @@ export function useDecks(w: Workspace, space: string) {
       alive = false;
       off();
     };
+  }, [w, space]);
+  // Frees image bytes once no slide (and no other app) uses them, while Slides is open.
+  useEffect(() => {
+    const cache = new SlideImageCache(w, space);
+    void cache.start().catch(() => undefined);
+    return () => cache.close();
   }, [w, space]);
   return {
     decks,

@@ -248,6 +248,9 @@ test('a file whose only holder is offline is unavailable, then downloads on retr
       const holders = holdersOf(e, e.current!);
       // The shell's `nearby` follows the SDK's neighbour events.
       assert.equal(phone.snapshot().nearby.includes(net.addresses[0]), false);
+      // Until the cache answers, the state is "checking", never a guess.
+      assert.equal(phoneT.status(e.current!, holders).state, 'checking');
+      assert.equal(await phoneT.check(e.current!.hash), false);
       const first = phoneT.status(e.current!, holders);
       assert.equal(first.state, 'unavailable');
       assert.match(first.state === 'unavailable' ? first.reason : '', /not connected/);
@@ -309,6 +312,7 @@ test('a file over 1 MiB is fetched over a direct session and verified', () =>
       const doc = await importFile(mac, space, { bytes: big, name: 'scan.tiff' });
       await net.converge(opts);
       const e = await entry(phone, doc);
+      assert.equal(await phoneT.check(e.current!.hash), false);
       assert.equal(phoneT.status(e.current!, holdersOf(e, e.current!)).state, 'peer');
       const pending = phoneT.download(e.current!, holdersOf(e, e.current!));
       const during = phoneT.status(e.current!, holdersOf(e, e.current!));
