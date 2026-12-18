@@ -57,7 +57,11 @@ test('every cell maps to exactly one region and region names round-trip', () => 
       const doc = regionDocId('abcd1234', regionOf({ r, c }));
       seen.set(doc, (seen.get(doc) ?? 0) + 1);
       const parsed = parseRegionDoc(doc)!;
-      assert.deepEqual(parsed, { sheetId: 'abcd1234', ...regionOf({ r, c }) });
+      assert.deepEqual(parsed, { sheetId: 'abcd1234', ...regionOf({ r, c }), slot: 'a' });
+      assert.deepEqual(parseRegionDoc(regionDocId('abcd1234', regionOf({ r, c }), 'b')), {
+        ...parsed,
+        slot: 'b',
+      });
     }
   assert.equal(seen.size, regionCount());
   assert.equal(seen.size, 60);
@@ -65,6 +69,9 @@ test('every cell maps to exactly one region and region names round-trip', () => 
   assert.equal(regionDocId('abcd1234', regionOf(parseAddr('G23')!)), 'sheets.region.abcd1234.2-1');
   assert.equal(parseRegionDoc('sheets.region.abcd1234.10-0'), null, 'row block past the sheet');
   assert.equal(parseRegionDoc('sheets.region.ab.cd.0-0'), null);
+  assert.equal(regionDocId('abcd1234', { br: 2, bc: 1 }, 'b'), 'sheets.region.abcd1234.2-1.b');
+  assert.equal(parseRegionDoc('sheets.region.abcd1234.0-0.c'), null);
+  assert.equal(sheetIdOf('sheets.region.abcd1234.0-0.b'), 'abcd1234');
   assert.equal(sheetIdOf('sheets.sheet.abcd1234'), 'abcd1234');
   assert.equal(sheetIdOf('sheets.region.abcd1234.0-0'), 'abcd1234');
   assert.throws(() => regionDocId('Bad.Id', { br: 0, bc: 0 }));
@@ -84,13 +91,17 @@ test('cells are written to their own region documents with one key each', async 
       `sheets.region.${id}.9-5`,
     ]);
     const first = (await w.data.docJson(space, docs[0])) as Record<string, Record<string, unknown>>;
-    assert.deepEqual(first.cells, { A1: '1', E10: '2' });
-    assert.deepEqual(first.meta, { v: 1, sheet: id });
+    // One stamped entry per cell in this device's own map.
+    const owners = Object.keys(first).filter((k) => k.startsWith('w_'));
+    assert.equal(owners.length, 1);
+    assert.deepEqual(Object.keys(first[owners[0]]).sort(), ['A1', 'E10']);
+    assert.match(String(first[owners[0]].A1), /^[0-9a-z]{13}[0-9a-z]+:1$/);
+    assert.deepEqual(first.meta, { v: 2, sheet: id });
     const cells = await readCells(w.data, space, id);
     assert.equal(cells.size, 5);
     assert.equal(formatValue(evaluateSheet(cells).get('Z100')!), '4');
 
-    // Clearing deletes the key; clearing in a region never held creates nothing.
+    // Clearing hides the cell; clearing in a region never held creates nothing.
     await setCell(w.data, space, id, 'E10', '');
     assert.deepEqual(await readRegion(w.data, space, docs[0]), new Map([['A1', '1']]));
     assert.equal(await setCell(w.data, space, id, 'M50', ''), null);

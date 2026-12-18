@@ -140,7 +140,8 @@ function SheetScreen({ w, space, id, back }: { w: Workspace; space: string; id: 
           <View style={s.banner}>
             <Text style={s.bannerText}>
               Cells {sheet.unsyncable.join(', ')} have too much edit history to reach a device that
-              was away. Devices that stayed connected have them.
+              was away. Devices that stayed connected have them. Opening Sheets on every linked
+              device lets this one start the cells afresh.
             </Text>
           </View>
         )}

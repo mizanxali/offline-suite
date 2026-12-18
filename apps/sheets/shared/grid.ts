@@ -11,8 +11,8 @@ export const COLS = 26;
  * a full region holds at most 50 × 256 B = 12.5 KiB. A full sheet is
  * 10 × 6 = 60 regions; only regions that ever held a value exist. Catch-up
  * after a separation also carries each region's edit history, so a region
- * that has been written about 32 KiB in total (roughly 2,400 short numbers)
- * cannot reach a device that was away (see README).
+ * document is rolled over to a fresh one (its other slot) before that history
+ * nears the limit (see `region.ts` and the README).
  */
 export const REGION_ROWS = 10;
 export const REGION_COLS = 5;
@@ -124,21 +124,31 @@ export function sheetDocId(sheetId: string) {
   if (!validSheetId(sheetId)) throw Error('Invalid sheet ID');
   return documentId('sheets', 'sheet', sheetId);
 }
-/** `sheets.region.<sheetId>.<rowBlock>-<colBlock>` */
-export function regionDocId(sheetId: string, { br, bc }: Region) {
+/**
+ * Each region has two document slots that take turns as its current
+ * generation: slot `a` is `sheets.region.<sheetId>.<rowBlock>-<colBlock>` (the
+ * schema 1 name) and slot `b` adds `.b`. A rollover copies the live cells into
+ * the other slot, so a region never uses more than two document names.
+ */
+export const SLOTS = ['a', 'b'] as const;
+export type Slot = (typeof SLOTS)[number];
+export const otherSlot = (slot: Slot): Slot => (slot === 'a' ? 'b' : 'a');
+/** `0-1` for the region with row block 0 and column block 1. */
+export const regionKey = ({ br, bc }: Region) => `${br}-${bc}`;
+export function regionDocId(sheetId: string, { br, bc }: Region, slot: Slot = 'a') {
   if (!validSheetId(sheetId)) throw Error('Invalid sheet ID');
-  return documentId('sheets', 'region', `${sheetId}.${br}-${bc}`);
+  return documentId('sheets', 'region', `${sheetId}.${br}-${bc}${slot === 'a' ? '' : '.' + slot}`);
 }
 export function regionPrefix(sheetId: string) {
   return `${REGION_PREFIX}${sheetId}.`;
 }
-export function parseRegionDoc(docId: string): ({ sheetId: string } & Region) | null {
-  const m = /^sheets\.region\.([a-z0-9]{4,40})\.([0-9]{1,3})-([0-9]{1,3})$/.exec(docId);
+export function parseRegionDoc(docId: string): ({ sheetId: string; slot: Slot } & Region) | null {
+  const m = /^sheets\.region\.([a-z0-9]{4,40})\.([0-9]{1,3})-([0-9]{1,3})(\.b)?$/.exec(docId);
   if (!m) return null;
   const br = Number(m[2]),
     bc = Number(m[3]);
   if (br * REGION_ROWS >= ROWS || bc * REGION_COLS >= COLS) return null;
-  return { sheetId: m[1], br, bc };
+  return { sheetId: m[1], br, bc, slot: m[4] ? 'b' : 'a' };
 }
 export function sheetIdOf(docId: string) {
   if (docId.startsWith(SHEET_PREFIX)) {

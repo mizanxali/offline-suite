@@ -1,33 +1,47 @@
-import { hasDoc, listDocsByPrefix, readMap, type Documents } from '@suite/workspace';
+import { hasDoc, listDocsByPrefix, type Documents } from '@suite/workspace';
 import {
   cellKey,
-  inRegion,
   MAX_CELL_BYTES,
   newSheetId,
   parseAddr,
   parseRange,
   parseRegionDoc,
-  regionDocId,
+  regionKey,
   regionOf,
   regionPrefix,
   SHEET_PREFIX,
   sheetDocId,
   utf8Bytes,
   validSheetId,
+  type Region,
 } from './grid';
 import { CHART_KINDS, type ChartKind } from './chart';
+import {
+  liveCells,
+  parseControl,
+  parseDoc,
+  readRegionCells,
+  winners,
+  writeRegion,
+  type Control,
+  type DeviceContext,
+} from './region';
 
-// Sheet documents (schema version 1). Portable: only shared `Documents`
+// Sheet documents (schema version 2). Portable: only shared `Documents`
 // methods, so the same code runs on web, macOS, iPhone, the fixture and real
 // SDK replicas.
 //
 //   sheets.sheet.<sheetId>                 map meta  { v: 1, title, created, form? }
 //                                          map chart { range, kind }
-//   sheets.region.<sheetId>.<rb>-<cb>      map meta  { v: 1, sheet }
-//                                          map cells  A1 → raw input text
+//                                          map gens  "<rb>-<cb>.<slot>" → int generation
+//                                          map acks  "<rb>-<cb>@<deviceTag>" → "<slot><gen>"
+//   sheets.region.<sheetId>.<rb>-<cb>[.b]  map meta  { v: 2, sheet }
+//                                          map w_<deviceTag>  A1 → "<stamp><total>:<raw>"
+//                                          map cells  A1 → raw (schema 1, read only)
 //
-// Every cell is its own map key, so concurrent writes to one cell resolve
-// last-writer-wins to one value and writes to different cells merge.
+// Every cell is its own key in its writer's map, and the entry with the
+// greatest stamp wins, so concurrent writes to one cell resolve to one value
+// and writes to different cells merge. See region.ts for generations.
 
 export const VERSION = 1;
 export type ChartSetting = { range: string; kind: ChartKind };
@@ -38,6 +52,8 @@ export type SheetMeta = {
   created: number;
   chart: ChartSetting | null;
   form: string | null;
+  /** Region generations and acknowledgements. */
+  control: Control;
 };
 
 const text = (value: string) => ({ kind: 'text' as const, value });
@@ -64,6 +80,7 @@ function parseMeta(id: string, json: unknown): SheetMeta | null {
     created: typeof meta.created === 'number' ? meta.created : 0,
     chart: range ? { range, kind } : null,
     form: typeof meta.form === 'string' && meta.form ? meta.form : null,
+    control: parseControl(doc),
   };
 }
 
@@ -88,6 +105,7 @@ export async function createSheet(
   data: Documents,
   space: string,
   init: { title?: string; cells?: Record<string, string>; chart?: ChartSetting } = {},
+  ctx: DeviceContext = {},
 ) {
   const id = newSheetId();
   const doc = sheetDocId(id);
@@ -96,7 +114,7 @@ export async function createSheet(
   await data.mapSet(space, doc, 'meta', 'created', int(Date.now()));
   if (init.chart) await writeChart(data, space, doc, init.chart);
   await data.flush(space, doc);
-  if (init.cells) await setCells(data, space, id, init.cells);
+  if (init.cells) await setCells(data, space, id, init.cells, ctx);
   return id;
 }
 
@@ -135,32 +153,31 @@ export async function linkForm(data: Documents, space: string, id: string, formI
   await data.flush(space, doc);
 }
 
-async function writeCell(data: Documents, space: string, id: string, key: string, raw: string) {
+function checkCell(key: string, raw: string) {
   const a = cellKey(key) ? parseAddr(key)! : null;
   if (!a) throw Error(`Invalid cell ${key}`);
   const problem = inputProblem(raw);
   if (problem) throw Error(problem);
-  const doc = regionDocId(id, regionOf(a));
-  const exists = await hasDoc(data, space, doc);
-  if (!raw) {
-    // Clearing a cell in a region this device never held needs no document.
-    if (!exists) return null;
-    await data.mapDelete(space, doc, 'cells', key);
-    return doc;
-  }
-  if (!exists) {
-    await data.mapSet(space, doc, 'meta', 'v', int(VERSION));
-    await data.mapSet(space, doc, 'meta', 'sheet', text(id));
-  }
-  await data.mapSet(space, doc, 'cells', key, text(raw));
-  return doc;
+  return a;
 }
 
-/** Writes one cell (an empty string clears it) and flushes its region. Returns the region doc. */
-export async function setCell(data: Documents, space: string, id: string, key: string, raw: string) {
-  const doc = await writeCell(data, space, id, key, raw);
-  if (doc) await data.flush(space, doc);
-  return doc;
+/**
+ * Writes one cell (an empty string clears it) into its region's current
+ * document and flushes it. Returns the document written, or null when
+ * clearing a cell that is already empty. With `ctx.devices` the region is
+ * also maintained (and rolled over when its history is large).
+ */
+export async function setCell(
+  data: Documents,
+  space: string,
+  id: string,
+  key: string,
+  raw: string,
+  ctx: DeviceContext = {},
+) {
+  const a = checkCell(key, raw);
+  if (!validSheetId(id)) throw Error('Invalid sheet ID');
+  return writeRegion(data, space, id, regionOf(a), [[key, raw]], ctx);
 }
 
 /** Writes several cells, flushing each touched region once. */
@@ -169,36 +186,52 @@ export async function setCells(
   space: string,
   id: string,
   cells: Record<string, string>,
+  ctx: DeviceContext = {},
 ) {
-  const docs = new Set<string>();
+  if (!validSheetId(id)) throw Error('Invalid sheet ID');
+  const byRegion = new Map<string, { region: Region; cells: [string, string][] }>();
   for (const [key, raw] of Object.entries(cells)) {
-    const doc = await writeCell(data, space, id, key, raw);
-    if (doc) docs.add(doc);
+    const region = regionOf(checkCell(key, raw));
+    const k = regionKey(region);
+    if (!byRegion.has(k)) byRegion.set(k, { region, cells: [] });
+    byRegion.get(k)!.cells.push([key, raw]);
   }
-  for (const doc of docs) await data.flush(space, doc);
-  return [...docs];
+  const docs: string[] = [];
+  for (const { region, cells: list } of byRegion.values()) {
+    const doc = await writeRegion(data, space, id, region, list, ctx);
+    if (doc) docs.push(doc);
+  }
+  return docs;
 }
 
 /**
- * The cells of one region document. Keys outside the region, non-text values
- * and blanks are ignored, so a malformed peer write cannot move a cell.
+ * The live cells of one region document on its own. Keys outside the region,
+ * malformed entries and blanks are ignored, so a malformed peer write cannot
+ * move a cell.
  */
 export async function readRegion(data: Documents, space: string, doc: string) {
-  const out = new Map<string, string>();
   const region = parseRegionDoc(doc);
-  if (!region) return out;
-  for (const [key, raw] of Object.entries(await readMap(data, space, doc, 'cells'))) {
-    if (typeof raw !== 'string' || !raw || !cellKey(key)) continue;
-    if (inRegion(region, parseAddr(key)!)) out.set(key, raw);
-  }
-  return out;
+  if (!region || !(await hasDoc(data, space, doc))) return new Map<string, string>();
+  return liveCells(winners([parseDoc(doc, region.slot, region, await data.docJson(space, doc))]));
+}
+
+/** The cells of the region a document belongs to, across both of its slots. */
+export async function readRegionOf(data: Documents, space: string, doc: string) {
+  const region = parseRegionDoc(doc);
+  if (!region) return new Map<string, string>();
+  return readRegionCells(data, space, region.sheetId, region);
 }
 
 /** Every cell of a sheet this device holds. */
 export async function readCells(data: Documents, space: string, id: string) {
   const out = new Map<string, string>();
-  for (const doc of await listDocsByPrefix(data, space, regionPrefix(id)))
-    for (const [k, v] of await readRegion(data, space, doc)) out.set(k, v);
+  const seen = new Set<string>();
+  for (const doc of await listDocsByPrefix(data, space, regionPrefix(id))) {
+    const region = parseRegionDoc(doc);
+    if (!region || seen.has(regionKey(region))) continue;
+    seen.add(regionKey(region));
+    for (const [k, v] of await readRegionCells(data, space, id, region)) out.set(k, v);
+  }
   return out;
 }
 

@@ -214,7 +214,9 @@ test('the sheet and its total persist across a durable restart', async () => {
 
 // Catch-up after a separation sends the region's whole history (overwritten
 // values included), capped at 32 KiB in a group. `docSize` reports the
-// compacted size, so it does not show how close a region is.
+// compacted size, so it does not show how close a region is. These two tests
+// write without a device roster, so no generation maintenance runs: they pin
+// the SDK limit that rollover.test.ts shows the rollover working around.
 function noiseFrom(seed: number) {
   return (n: number) => {
     let s = '';
@@ -253,7 +255,7 @@ test('a full region of maximum-size cells plus rewrites reaches a device that wa
   }
 });
 
-test('known gap: a region with more than 32 KiB of history is reported unsyncable to a device that was away', async () => {
+test('control, without maintenance: a region with more than 32 KiB of history is reported unsyncable to a device that was away', async () => {
   const net = await createReplicas({ count: 3, names: ['mac', 'phone', 'tablet'], timeoutMs: 3000 });
   try {
     const [mac, phone, tablet] = net.workspaces;

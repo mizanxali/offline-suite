@@ -9,6 +9,7 @@ import {
   regionRange,
   SHEET_PREFIX,
   sheetDocId,
+  sheetIdOf,
 } from './grid';
 import { evaluateSheet } from './formula';
 import {
@@ -16,13 +17,14 @@ import {
   linkForm,
   listSheets,
   readCells,
-  readRegion,
+  readRegionOf,
   readSheet,
   setCell,
   setChart,
   type ChartSetting,
   type SheetMeta,
 } from './store';
+import { currentGen, maintainSheet, type DeviceContext } from './region';
 import {
   buildTable,
   formChoices,
@@ -52,11 +54,66 @@ function useLatest() {
   }, []);
 }
 
+/** This device and its linked devices, for region maintenance. */
+export function deviceContext(w: Workspace): DeviceContext {
+  const { address, devices } = w.snapshot();
+  return { address, devices };
+}
+
+/**
+ * Keeps every sheet's regions maintained while Sheets is open: re-homes late
+ * edits from an old region generation, acknowledges the current one, removes
+ * released old documents and rolls over regions with long histories (see
+ * region.ts). Runs once per sheet at a time, after changes settle.
+ */
+function useMaintenance(w: Workspace, space: string) {
+  useEffect(() => {
+    let alive = true;
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const running = new Map<string, Promise<void>>();
+    const again = new Set<string>();
+    const run = (id: string) => {
+      if (!alive) return;
+      if (running.has(id)) {
+        again.add(id);
+        return;
+      }
+      const job = maintainSheet(w.data, space, id, deviceContext(w))
+        .then(() => undefined)
+        .catch(() => undefined)
+        .finally(() => {
+          running.delete(id);
+          if (again.delete(id)) schedule(id);
+        });
+      running.set(id, job);
+    };
+    const schedule = (id: string, ms = 400) => {
+      clearTimeout(timers.get(id));
+      timers.set(id, setTimeout(() => run(id), ms));
+    };
+    const off = w.onEvent((e) => {
+      if (e.space_id !== space || typeof e.doc_id !== 'string' || !e.doc_id.startsWith('sheets.')) return;
+      if (e.type !== 'data_changed' && e.type !== 'data_doc_removed' && e.type !== 'data_doc_unsyncable') return;
+      const id = sheetIdOf(e.doc_id);
+      if (id) schedule(id);
+    });
+    void listSheets(w.data, space)
+      .then((list) => list.forEach((s, i) => schedule(s.id, 200 + 50 * i)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      off();
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, [w, space]);
+}
+
 export function useSheetList(w: Workspace, space: string) {
   const [sheets, setSheets] = useState<SheetMeta[]>([]);
   const [ready, setReady] = useState(false);
   const latest = useLatest();
   const alive = useRef(true);
+  useMaintenance(w, space);
   const reload = useCallback(
     () =>
       latest('list', () => listSheets(w.data, space), (list) => {
@@ -85,7 +142,7 @@ export function useSheetList(w: Workspace, space: string) {
   const create = useCallback(
     async (init?: Parameters<typeof createSheet>[2]) => {
       try {
-        const id = await createSheet(w.data, space, init);
+        const id = await createSheet(w.data, space, init, deviceContext(w));
         await reload();
         return id;
       } catch {
@@ -102,7 +159,9 @@ export function useSheet(w: Workspace, space: string, id: string) {
   const [meta, setMeta] = useState<SheetMeta | null>(null);
   const [cells, setCells] = useState<ReadonlyMap<string, string>>(new Map());
   const [ready, setReady] = useState(false);
-  // Regions whose history is too large for a device that was away to catch up.
+  // Region documents whose history was too large for a device that was away
+  // to catch up. Maintenance rolls such a region over; the banner stays only
+  // while the stuck document is still its region's current one.
   const [stuck, setStuck] = useState<ReadonlySet<string>>(new Set());
   const latest = useLatest();
   const alive = useRef(true);
@@ -118,7 +177,7 @@ export function useSheet(w: Workspace, space: string, id: string) {
   );
   const loadRegion = useCallback(
     (region: string) =>
-      latest(region, () => readRegion(w.data, space, region), (found) => {
+      latest(region.replace(/\.b$/, ''), () => readRegionOf(w.data, space, region), (found) => {
         const r = parseRegionDoc(region);
         if (!alive.current || !r) return;
         setCells((prev) => {
@@ -166,7 +225,7 @@ export function useSheet(w: Workspace, space: string, id: string) {
   const write = useCallback(
     async (key: string, raw: string) => {
       try {
-        const region = await setCell(w.data, space, id, key, raw);
+        const region = await setCell(w.data, space, id, key, raw, deviceContext(w));
         if (region) await loadRegion(region);
         return true;
       } catch (e) {
@@ -203,9 +262,10 @@ export function useSheet(w: Workspace, space: string, id: string) {
       [...stuck]
         .map((d) => parseRegionDoc(d))
         .filter((r) => r !== null)
+        .filter((r) => !meta || currentGen(meta.control, r).slot === r.slot)
         .map((r) => rangeText(regionRange(r)))
         .sort(),
-    [stuck],
+    [stuck, meta],
   );
   return { meta, cells, values, ready, unsyncable, write, chart, link };
 }

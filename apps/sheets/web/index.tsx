@@ -134,7 +134,8 @@ function SheetView({ w, space, id }: { w: Workspace; space: string; id: string }
       {sheet.unsyncable.length > 0 && (
         <div className="sheets-banner" role="alert">
           Cells {sheet.unsyncable.join(', ')} have too much edit history to reach a device that was
-          away. Devices that stayed connected have them.
+          away. Devices that stayed connected have them. Opening Sheets on every linked device lets
+          this one start the cells afresh.
         </div>
       )}
       {tab === 'grid' ? <GridTab sheet={sheet} /> : <FormsTab w={w} space={space} sheet={sheet} />}
