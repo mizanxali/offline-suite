@@ -20,7 +20,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { Video, Layers, Search, ChevronLeft, X, Phone } from 'lucide-react-native';
 import { apps, type AppId } from '@suite/contracts';
 import { palette as p, short, usePad, useWorkspace } from '@suite/ui';
-import type { Workspace } from '@suite/workspace';
+import { deviceLabel, type Workspace } from '@suite/workspace';
 import { openPhone, type PhoneRuntime } from './runtime';
 import { modules } from './registry';
 import { AssetPicker } from './AssetPicker';
@@ -196,7 +196,11 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
           <Text style={s.head}>Linked devices</Text>
           {state.devices.map((id) => (
             <View key={id} style={s.row}>
-              <Text style={s.body}>{id === state.address ? `This ${deviceNoun}` : short(id)}</Text>
+              <Text style={s.body}>
+                {id === state.address
+                  ? `This ${deviceNoun}`
+                  : (deviceLabel(state.deviceInfo[id]) ?? short(id))}
+              </Text>
               {id !== state.address && (
                 <Button
                   text="Unlink"

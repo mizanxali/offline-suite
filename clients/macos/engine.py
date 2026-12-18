@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -145,6 +146,8 @@ class Engine:
     async def call(self, name, args):
         if name == "status":
             return self.status()
+        if name == "device":
+            return await asyncio.to_thread(mac_model)
         if name == "discover":
             return await self.discover()
         if name == "bluetooth":
@@ -198,6 +201,25 @@ class Engine:
             with contextlib.suppress(Exception):
                 self.data.flush_all()
         await self.manager.close()
+
+
+def mac_model():
+    """This Mac's marketing name ("MacBook Air") and chip, for the Devices list."""
+    def run(*cmd):
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    model, chip = "", ""
+    try:
+        hw = json.loads(run("system_profiler", "-json", "SPHardwareDataType"))["SPHardwareDataType"][0]
+        model, chip = hw.get("machine_name", ""), hw.get("chip_type", "")
+    except (ValueError, KeyError, IndexError, TypeError):
+        pass
+    model = model or run("sysctl", "-n", "hw.model").strip() or "Mac"
+    if chip.startswith("Apple "):
+        model += " (" + chip[6:] + ")"
+    return dict(brand="Apple", model=model, kind="computer")
 
 
 def emit(message):

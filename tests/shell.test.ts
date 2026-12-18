@@ -56,7 +56,7 @@ function host() {
   const fns = new Set<(e: EngineEvent) => void>();
   return {
     onEvent: (fn: (e: EngineEvent) => void) => (fns.add(fn), () => void fns.delete(fn)),
-    snapshot: () => ({ address: ME, space: null, devices: [ME], nearby: [], problem: null, joining: false }),
+    snapshot: () => ({ address: ME, space: null, devices: [ME], nearby: [], deviceInfo: {}, problem: null, joining: false }),
     data: null as never,
     emit(sender: string, body: object | string, timestamp = Date.now()) {
       const content = typeof body === 'string' ? body : encodePacket(body as never);

@@ -17,6 +17,8 @@ import {
   ArrowUpRight,
   Smartphone,
   Laptop,
+  Tablet,
+  Globe,
   Plus,
   NotebookPen,
   ArrowLeft,
@@ -30,7 +32,7 @@ import {
 } from 'lucide-react';
 import { apps, type AppId } from '@suite/contracts';
 import { short, useWorkspace, usePad } from '@suite/ui';
-import type { Workspace, AppProps } from '@suite/workspace';
+import { deviceLabel, type DeviceInfo, type Workspace, type AppProps } from '@suite/workspace';
 import type { BrowserRuntime } from './runtime';
 import { openClient } from '@suite/client-runtime';
 import type { MacRuntime } from '../macos/runtime';
@@ -78,6 +80,18 @@ function Pad({ w, space }: { w: Workspace; space: string }) {
       </div>
     </>
   );
+}
+function DeviceIcon({ info }: { info?: DeviceInfo }) {
+  switch (info?.kind) {
+    case 'computer':
+      return <Laptop />;
+    case 'tablet':
+      return <Tablet />;
+    case 'browser':
+      return <Globe />;
+    default:
+      return <Smartphone />;
+  }
 }
 function Devices({ runtime }: { runtime: Runtime }) {
   const w = runtime.workspace,
@@ -135,30 +149,41 @@ function Devices({ runtime }: { runtime: Runtime }) {
         <Laptop />
         <div>
           <strong>{'mac' in runtime ? 'This Mac' : 'This browser'}</strong>
-          <small>{short(state.address)}</small>
+          <small>
+            {[deviceLabel(state.deviceInfo[state.address]), short(state.address)]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
         </div>
       </div>
       {state.devices
         .filter((id) => id !== state.address)
-        .map((id) => (
-          <div className="device" key={id}>
-            <Smartphone />
-            <div>
-              <strong>{short(id)}</strong>
-              <small>{state.nearby.includes(id) ? 'Nearby' : 'Away'}</small>
+        .map((id) => {
+          const info = state.deviceInfo[id],
+            name = deviceLabel(info);
+          return (
+            <div className="device" key={id}>
+              <DeviceIcon info={info} />
+              <div>
+                <strong>{name ?? short(id)}</strong>
+                <small>
+                  {state.nearby.includes(id) ? 'Nearby' : 'Away'}
+                  {name && ' · ' + short(id)}
+                </small>
+              </div>
+              <button
+                className="plain"
+                aria-label={'Unlink ' + (name ?? short(id))}
+                onClick={() => {
+                  if (confirm('Remove this device from your workspace? It keeps existing copies.'))
+                    void action(() => w.unlink(id), 'Could not remove the device.');
+                }}
+              >
+                <Unlink size={16} />
+              </button>
             </div>
-            <button
-              className="plain"
-              aria-label={'Unlink ' + short(id)}
-              onClick={() => {
-                if (confirm('Remove this device from your workspace? It keeps existing copies.'))
-                  void action(() => w.unlink(id), 'Could not remove the device.');
-              }}
-            >
-              <Unlink size={16} />
-            </button>
-          </div>
-        ))}
+          );
+        })}
       {'mac' in runtime ? (
         <Nearby runtime={runtime} />
       ) : (

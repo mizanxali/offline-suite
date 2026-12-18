@@ -1,4 +1,5 @@
 import { Files, type Storage } from './files';
+import { DEVICES_DOC, forgetDevice, publishDevice, readDevices, type DeviceInfo } from './devices';
 import { Inbox, type InboxPolicy, type MessageHandler } from './inbox';
 import type { DataStore, EngineEvent } from '@offline-protocol/web';
 import { apps, inboxPolicies, type AppId, type Integration } from '@suite/contracts';
@@ -12,6 +13,14 @@ export {
   type InboxStatus,
   type MessageHandler,
 } from './inbox';
+export {
+  DEVICES_DOC,
+  deviceLabel,
+  parseDevice,
+  readDevices,
+  type DeviceInfo,
+  type DeviceKind,
+} from './devices';
 
 export type Documents = Pick<
   DataStore,
@@ -44,6 +53,8 @@ export type Snapshot = {
   space: string | null;
   devices: string[];
   nearby: string[];
+  /** Brand and model each linked device published, by address (see `describe`). */
+  deviceInfo: Record<string, DeviceInfo>;
   problem: string | null;
   joining: boolean;
 };
@@ -95,9 +106,15 @@ export class Workspace {
   private integrations = new Set<(event: Integration) => void>();
   private detach: () => void;
   private generation = 0;
+  private self: DeviceInfo | null = null;
+  private infoVersion = 0;
   private closed = false;
   private timer?: ReturnType<typeof setTimeout>;
-  private budget: { state: DocumentBudget['state']; at: number; timer?: ReturnType<typeof setTimeout> } = {
+  private budget: {
+    state: DocumentBudget['state'];
+    at: number;
+    timer?: ReturnType<typeof setTimeout>;
+  } = {
     state: 'ok',
     at: 0,
   };
@@ -108,6 +125,7 @@ export class Workspace {
       space: null,
       devices: [],
       nearby: [],
+      deviceInfo: {},
       problem: null,
       joining: false,
     };
@@ -209,7 +227,14 @@ export class Workspace {
         this.report('A document is nearing the storage limit.');
         break;
       case 'data_changed':
-        if (event.space_id === this.state.space) this.checkBudget();
+        if (event.space_id === this.state.space) {
+          this.checkBudget();
+          if (event.doc_id === DEVICES_DOC) void this.loadDevices();
+        }
+        break;
+      case 'data_doc_removed':
+        if (event.space_id === this.state.space && event.doc_id === DEVICES_DOC)
+          void this.loadDevices();
         break;
       case 'data_doc_unsyncable':
         this.report('A document is too large to sync. Split it into smaller sections.');
@@ -229,6 +254,38 @@ export class Workspace {
     ]);
     if (version === this.generation) this.patch({ space, devices });
     this.checkBudget();
+    void this.announce();
+  }
+  /**
+   * Publishes this device's brand and model to its linked devices. Clients
+   * call it once at startup; the entry is written when a personal space exists
+   * (now or after creating or joining one) and only when it changed.
+   */
+  describe(info: DeviceInfo) {
+    this.self = info;
+    void this.announce();
+  }
+  private async announce() {
+    const space = this.state.space;
+    if (!space || this.closed) return;
+    try {
+      if (this.self) await publishDevice(this.data, space, this.state.address, this.self);
+    } catch {
+      // Naming is cosmetic: devices still list by address.
+    }
+    await this.loadDevices();
+  }
+  private async loadDevices() {
+    const space = this.state.space,
+      version = ++this.infoVersion;
+    if (!space || this.closed) return;
+    try {
+      const deviceInfo = await readDevices(this.data, space);
+      if (version === this.infoVersion && space === this.state.space && !this.closed)
+        this.patch({ deviceInfo });
+    } catch {
+      // Keep the last names shown.
+    }
   }
   /**
    * Warns through `problem` when the personal space nears the SDK's document
@@ -250,7 +307,9 @@ export class Workspace {
             b.state = state;
             if (state === 'ok') return;
             const [top] = Object.entries(byApp).sort((x, y) => y[1] - x[1]);
-            const most = top ? `, most from ${apps.find((a) => a[0] === top[0])?.[1] ?? top[0]}` : '';
+            const most = top
+              ? `, most from ${apps.find((a) => a[0] === top[0])?.[1] ?? top[0]}`
+              : '';
             this.report(
               state === 'full'
                 ? `This workspace has reached its ${limit}-document limit${most}. New items from other devices no longer arrive here. Delete old items to make room.`
@@ -290,6 +349,8 @@ export class Workspace {
   }
   async unlink(address: string) {
     await this.adapter.unlink(address);
+    const space = this.state.space;
+    if (space) await forgetDevice(this.data, space, address).catch(() => {});
     await this.refresh();
   }
 

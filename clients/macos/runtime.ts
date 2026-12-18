@@ -1,4 +1,4 @@
-import { Workspace, type Documents, type EngineEvent } from '@suite/workspace';
+import { Workspace, parseDevice, type Documents, type EngineEvent } from '@suite/workspace';
 import { fromByteArray, toByteArray } from '@suite/workspace/files';
 import { startWorker, type Model, type ModelStatus } from '../../apps/ai/shared/worker';
 
@@ -82,6 +82,10 @@ export async function openMac() {
       /* The native host owns the engine across window closures. */
     },
   });
+  // Model name from the engine (system_profiler); an older engine has no `device` call.
+  void call<unknown>('device')
+    .then(parseDevice, () => null)
+    .then((info) => workspace.describe(info ?? { brand: 'Apple', model: 'Mac', kind: 'computer' }));
   // Answers AI requests from every linked device with Apple's on-device model
   // (Host.swift). It lives as long as the app, not the AI screen, so the phone
   // gets answers while the window is closed or another app is open.

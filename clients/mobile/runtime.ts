@@ -1,13 +1,29 @@
 import { phoneStorage } from './storage';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   DataStore,
   OfflineProtocol,
   requestMeshPermissionsForConfig,
   type ProtocolConfig,
 } from '@offline-protocol/mesh-sdk';
-import { Workspace } from '@suite/workspace';
+import { Workspace, type DeviceInfo } from '@suite/workspace';
 import { APP_LABEL } from '@suite/contracts';
+
+// Android reports its maker and model ("Samsung", "SM-S918B"). iOS exposes no
+// hardware model without a native module, so an iPhone names its family only.
+function phoneDevice(): DeviceInfo {
+  if (Platform.OS === 'android') {
+    const { Brand, Manufacturer, Model } = Platform.constants;
+    const maker = Manufacturer || Brand || '';
+    return {
+      brand: maker.charAt(0).toUpperCase() + maker.slice(1),
+      model: Model,
+      kind: 'phone',
+    };
+  }
+  const pad = Platform.OS === 'ios' && Platform.constants.interfaceIdiom === 'pad';
+  return { brand: 'Apple', model: pad ? 'iPad' : 'iPhone', kind: pad ? 'tablet' : 'phone' };
+}
 
 export async function openPhone(profile = 'default') {
   const config: ProtocolConfig = {
@@ -79,6 +95,7 @@ export async function openPhone(profile = 'default') {
       await sdk.destroy();
     },
   });
+  workspace.describe(phoneDevice());
   const sub = AppState.addEventListener('change', (next) => {
     if (next !== 'active')
       void data.flushAll().catch(() => workspace.report('Could not save local changes.'));

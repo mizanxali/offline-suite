@@ -77,7 +77,7 @@ Link codes control who joins your space. Never share, log or record usable codes
 
 ## Architecture
 
-Each client profile runs one persistent SDK instance with its own identity. A person's devices are linked into one personal space, and every app uses that space through a shared workspace service.
+Each client profile runs one persistent SDK instance with its own identity. A person's devices are linked into one personal space, and every app uses that space through a shared workspace service. Each device writes its own brand and model into `workspace.devices.v1` in that space (`workspace.describe`), so the Devices list names linked devices instead of showing only their addresses. A Mac reports its marketing name and chip, an Android phone its maker and model code, a browser its browser and OS. An iPhone reports only "Apple iPhone", because iOS exposes no hardware model without a native module.
 
 ```text
 MacBook                                            iPhone or Android phone

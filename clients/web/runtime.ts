@@ -3,6 +3,7 @@ import { OfflineNode, WebRtcCarrier, type EngineEvent } from '@offline-protocol/
 import workerUrl from '@offline-protocol/web/worker.js?worker&url';
 import { Workspace } from '@suite/workspace';
 import { APP_LABEL } from '@suite/contracts';
+import { browserDevice } from './device';
 
 export async function openBrowser(profile = 'default') {
   const node = await OfflineNode.start({
@@ -52,6 +53,7 @@ export async function openBrowser(profile = 'default') {
       await node.stop();
     },
   });
+  workspace.describe(browserDevice());
   const flush = () => {
     if (document.hidden)
       void workspace.data.flushAll().catch(() => workspace.report('Could not save local changes.'));
