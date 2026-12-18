@@ -1,8 +1,8 @@
 /* Offline Mail. Every rule is scoped under .mail so the shell is unaffected. */
 .mail {
-  --rule: #dbe3de;
-  --ink: #162e2e;
-  --muted: #526765;
+  --rule: #dbdee3;
+  --ink: #161e2e;
+  --muted: #525967;
   --accent: #b73535;
   --soft: #fbeceb;
   --ok: #148059;
@@ -181,7 +181,7 @@
   gap: 6px;
 }
 .mail-letter.sent {
-  background: #fcfdfc;
+  background: #fcfcfd;
 }
 .mail-letter-head {
   display: flex;
@@ -307,7 +307,7 @@
   border: 1px solid var(--rule);
   border-radius: 10px;
   padding: 10px 12px;
-  background: #fcfdfc;
+  background: #fcfcfd;
   display: grid;
   gap: 6px;
 }

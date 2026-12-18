@@ -33,7 +33,7 @@ export const C = {
 } as const;
 
 export const colors = {
-  default: { name: 'Default', web: '#ffffff', ink: '#162e2e' },
+  default: { name: 'Default', web: '#ffffff', ink: '#161e2e' },
   coral: { name: 'Coral', web: '#faafa8', ink: '#3b1512' },
   peach: { name: 'Peach', web: '#f39f76', ink: '#3b1d0c' },
   sand: { name: 'Sand', web: '#fff8b8', ink: '#33300c' },

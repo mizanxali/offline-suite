@@ -1,9 +1,9 @@
 /* Offline Photos. Every rule is scoped under .photos so the shell is unaffected. */
 .photos {
   --accent: #bc3852;
-  --ink: #162e2e;
-  --muted: #526765;
-  --rule: #dbe3de;
+  --ink: #161e2e;
+  --muted: #525967;
+  --rule: #dbdee3;
   margin-top: 20px;
   min-height: 60vh;
   border-radius: 16px;
@@ -58,7 +58,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid #d5dfd9;
+  border: 1px solid #d5d8df;
   border-radius: 10px;
   padding: 9px 14px;
   cursor: pointer;
@@ -156,7 +156,7 @@
   border: 0;
   border-radius: 8px;
   overflow: hidden;
-  background: #e9eeeb;
+  background: #e9ebee;
 }
 .photos-thumb img {
   width: 100%;
@@ -176,7 +176,7 @@
   text-align: center;
 }
 .photos-placeholder.large {
-  color: #c9d3cf;
+  color: #c9ccd3;
   font-size: 15px;
 }
 .photos-badge {
@@ -231,7 +231,7 @@
   z-index: 20;
   display: grid;
   grid-template-columns: 1fr 320px;
-  background: #0d1413;
+  background: #0d0f14;
 }
 .photos-stage {
   position: relative;
@@ -315,7 +315,7 @@
   color: #8a2b2b;
 }
 .photos-state.local {
-  color: #106052;
+  color: #148059;
 }
 .photos-check {
   display: flex;

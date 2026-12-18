@@ -404,7 +404,7 @@ function MapScreen({ w, space }: { w: Workspace; space: string }) {
                 />
               );
             })}
-            {sel?.kind === 'point' && <PinMark at={toScr(pack.project(sel.pos))} color="#5b6b68" selected label="Dropped pin" />}
+            {sel?.kind === 'point' && <PinMark at={toScr(pack.project(sel.pos))} color="#5b606b" selected label="Dropped pin" />}
             {sel?.kind === 'poi' &&
               (() => {
                 const poi = poiById(pack, sel.id);
@@ -1206,7 +1206,7 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     fontSize: 10,
-    color: '#3b4744',
+    color: '#3b3f47',
     backgroundColor: '#ffffffcc',
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -1214,8 +1214,8 @@ const s = StyleSheet.create({
     maxWidth: '75%',
   },
   scale: { position: 'absolute', left: 10, bottom: 18, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  scaleBar: { height: 6, borderWidth: 1.5, borderTopWidth: 0, borderColor: '#3b4744' },
-  scaleText: { fontSize: 10, color: '#3b4744' },
+  scaleBar: { height: 6, borderWidth: 1.5, borderTopWidth: 0, borderColor: '#3b3f47' },
+  scaleText: { fontSize: 10, color: '#3b3f47' },
   hint: {
     position: 'absolute',
     top: 10,
@@ -1224,7 +1224,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#162e2eee',
+    backgroundColor: '#161e2eee',
     borderRadius: 12,
     paddingVertical: 9,
     paddingHorizontal: 14,
@@ -1251,7 +1251,7 @@ const s = StyleSheet.create({
   muted: { color: p.muted, fontSize: 14 },
   small: { color: p.muted, fontSize: 12.5 },
   warn: { color: '#9a4a00', fontSize: 14 },
-  coords: { color: '#3b4744', fontSize: 13, fontVariant: ['tabular-nums'] },
+  coords: { color: '#3b3f47', fontSize: 13, fontVariant: ['tabular-nums'] },
   panel: { backgroundColor: 'white', padding: 14, borderRadius: 16, gap: 8, borderColor: p.rule, borderWidth: 1 },
   input: {
     color: p.ink,

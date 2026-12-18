@@ -1,8 +1,8 @@
 /* Offline Calendar. Every rule is scoped under .calendar so the shell is unaffected. */
 .calendar {
-  --rule: #dbe3de;
-  --ink: #162e2e;
-  --muted: #526765;
+  --rule: #dbdee3;
+  --ink: #161e2e;
+  --muted: #525967;
   --accent: #bc4136;
   --accent-soft: #fbe9e6;
   --task: #1966c6;
@@ -212,7 +212,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 1px solid #edf1ee;
+  border-top: 1px solid #edeef1;
 }
 .cal-hour span {
   position: absolute;
@@ -285,8 +285,8 @@
 .cal-cell {
   min-height: 96px;
   padding: 4px;
-  border-right: 1px solid #edf1ee;
-  border-bottom: 1px solid #edf1ee;
+  border-right: 1px solid #edeef1;
+  border-bottom: 1px solid #edeef1;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -297,8 +297,8 @@
   background: #fafcfb;
 }
 .cal-cell.other {
-  background: #f8faf9;
-  color: #8a9a97;
+  background: #f8f9fa;
+  color: #8a8f9a;
 }
 .cal-num {
   font-size: 12px;
@@ -404,7 +404,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid #edf1ee;
+  border-bottom: 1px solid #edeef1;
 }
 .cal-guest small {
   color: var(--muted);
@@ -431,7 +431,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(22, 46, 46, 0.35);
+  background: rgba(22, 30, 46, 0.35);
 }
 .cal-modal .cal-picker-host {
   margin: 0;

@@ -3,8 +3,8 @@
   margin-top: 20px;
   --mt-accent: #007e73;
   --mt-soft: #e1f2ef;
-  --mt-rule: #dbe3de;
-  --mt-muted: #526765;
+  --mt-rule: #dbdee3;
+  --mt-muted: #525967;
   --mt-red: #c8382f;
 }
 .meet-app h1,
@@ -133,7 +133,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #b9c4c0;
+  background: #b9bdc4;
   flex: none;
 }
 .mt-dot.on {

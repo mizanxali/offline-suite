@@ -23,7 +23,7 @@ const css = `
 .docs .title:focus{border-bottom-color:#205ebb}
 .docs textarea.body{min-height:60vh;resize:vertical;font:16px/1.6 ui-serif,Georgia,serif;padding:clamp(20px,4vw,54px);box-shadow:0 4px 18px #193b5010;border:1px solid ${p.rule};border-radius:12px;background:white;white-space:pre-wrap}
 .docs .status{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:13px;color:${p.muted}}
-.docs .docs-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#b9c4bf;margin-right:6px;vertical-align:1px}
+.docs .docs-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#b9bdc4;margin-right:6px;vertical-align:1px}
 .docs .docs-dot.docs-on{background:#1f9d63}
 .docs .docs-actions{display:flex;gap:8px;align-items:center;margin-left:auto}
 .docs .note{padding:8px 12px;border-radius:10px;background:#fff6e0;font-size:13px}

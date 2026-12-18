@@ -156,7 +156,7 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 56 },
   name: { fontSize: 17, fontWeight: '600', color: p.ink, flexShrink: 1 },
   face: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  faceText: { fontWeight: '700', color: '#2c3a38' },
+  faceText: { fontWeight: '700', color: '#2c313a' },
   address: {
     marginLeft: 52,
     marginBottom: 6,

@@ -446,13 +446,13 @@ function ChartSvg({ layout, kind }: { layout: ReturnType<typeof layoutChart>; ki
       <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${kind} chart`}>
         {layout.ticks.map((t) => (
           <g key={t.label}>
-            <line x1={plot.x} x2={plot.x + plot.w} y1={t.y} y2={t.y} stroke="#dbe3de" />
-            <text x={plot.x - 6} y={t.y + 4} textAnchor="end" fontSize="11" fill="#526765">
+            <line x1={plot.x} x2={plot.x + plot.w} y1={t.y} y2={t.y} stroke="#dbdee3" />
+            <text x={plot.x - 6} y={t.y + 4} textAnchor="end" fontSize="11" fill="#525967">
               {t.label}
             </text>
           </g>
         ))}
-        <line x1={plot.x} x2={plot.x + plot.w} y1={layout.zeroY} y2={layout.zeroY} stroke="#526765" />
+        <line x1={plot.x} x2={plot.x + plot.w} y1={layout.zeroY} y2={layout.zeroY} stroke="#525967" />
         {layout.bars.map((b, i) => (
           <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx={2} fill={SERIES_COLORS[b.series % SERIES_COLORS.length]}>
             <title>{`${b.label}: ${formatNumber(b.value)}`}</title>
@@ -469,7 +469,7 @@ function ChartSvg({ layout, kind }: { layout: ReturnType<typeof layoutChart>; ki
           </g>
         ))}
         {layout.xLabels.map((l, i) => (
-          <text key={i} x={l.x} y={plot.y + plot.h + 16} textAnchor="middle" fontSize="11" fill="#526765">
+          <text key={i} x={l.x} y={plot.y + plot.h + 16} textAnchor="middle" fontSize="11" fill="#525967">
             {l.text}
           </text>
         ))}

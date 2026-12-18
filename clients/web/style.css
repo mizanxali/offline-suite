@@ -4,8 +4,8 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #172f2d;
-  background: #f8faf7;
+  color: #171f2f;
+  background: #f7f8fa;
 }
 * {
   box-sizing: border-box;
@@ -28,7 +28,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid #d5dfd9;
+  border: 1px solid #d5d8df;
   border-radius: 10px;
   padding: 9px 14px;
   cursor: pointer;
@@ -48,12 +48,12 @@ button {
   color: inherit;
   padding: 8px 10px;
   background-color: white;
-  border: 1px solid #d5dfd9;
+  border: 1px solid #d5d8df;
   border-radius: 10px;
   cursor: pointer;
 }
 button:hover {
-  background: #eff5f1;
+  background: #eff1f5;
 }
 button:active:not(:disabled) {
   scale: 0.96;
@@ -63,11 +63,11 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 3px solid #478579;
+  outline: 3px solid #0057fc;
   outline-offset: 3px;
 }
 header {
-  border-bottom: 1px solid #dfe6e1;
+  border-bottom: 1px solid #dfe1e6;
   background: white;
 }
 .bar,
@@ -110,7 +110,7 @@ form,
   display: grid;
   place-items: center;
   color: white;
-  background: #106052;
+  background: #0057fc;
   border-radius: 12px;
 }
 .brand:hover,
@@ -119,19 +119,19 @@ form,
 }
 .connection {
   border-radius: 22px;
-  color: #3b5350;
+  color: #3b4353;
   font-size: 13px;
 }
 .connection span {
   height: 16px;
   width: 1px;
-  background: #d5dfd9;
+  background: #d5d8df;
   margin-inline: 5px;
 }
 i {
   width: 8px;
   height: 8px;
-  background: #82908c;
+  background: #828790;
   border-radius: 50%;
 }
 .live {
@@ -161,12 +161,12 @@ h3 {
 small {
   display: block;
   font-size: 13px;
-  color: #5b706b;
+  color: #5b6270;
 }
 .search,
 input,
 textarea {
-  border: 1px solid #d9e2dc;
+  border: 1px solid #d9dce2;
   border-radius: 12px;
   background: white;
   padding: 10px 14px;
@@ -179,16 +179,16 @@ textarea {
 }
 .search {
   width: 296px;
-  color: #5b706b;
+  color: #5b6270;
 }
 .search input {
   border: 0;
   padding: 0;
   outline: none;
-  color: #172f2d;
+  color: #171f2f;
 }
 .search:focus-within {
-  outline: 2px solid #478579;
+  outline: 2px solid #0057fc;
 }
 .layout {
   display: grid;
@@ -212,8 +212,8 @@ textarea {
   border: 0;
   background: white;
   box-shadow:
-    0 0 0 1px #e3e9e5,
-    0 2px 3px #1b392f06;
+    0 0 0 1px #e3e5e9,
+    0 2px 3px #1b253906;
   border-radius: 17px;
 }
 .app-mark {
@@ -245,21 +245,21 @@ textarea {
   background: white;
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent) 45%, white),
-    0 5px 15px #1b392f0e;
+    0 5px 15px #1b25390e;
 }
 .layout > aside section {
   padding: 22px;
   border-radius: 22px;
 }
 .deviceCard {
-  background: linear-gradient(135deg, #17685c, #103e39);
+  background: linear-gradient(135deg, #2b72ff, #0041c2);
   color: white;
 }
 .deviceCard p {
-  color: #daede8;
+  color: #dce8ff;
 }
 .deviceCard button {
-  color: #123e35;
+  color: #0040b8;
   border: 0;
 }
 .pair {
@@ -268,35 +268,35 @@ textarea {
 }
 .pair span {
   width: 30px;
-  border-bottom: 2px dotted #95cbbd;
+  border-bottom: 2px dotted #9cc0ff;
 }
 .deviceCard .row {
   align-items: flex-start;
 }
 p {
   font-size: 14px;
-  color: #556d66;
+  color: #555d6d;
   line-height: 1.58;
   margin: 7px 0 17px;
 }
 .pad {
   margin-top: 18px;
   background: white;
-  border: 1px solid #dfe6e1;
+  border: 1px solid #dfe1e6;
 }
 textarea {
   resize: vertical;
   min-height: 125px;
-  background: #f8faf7;
+  background: #f7f8fa;
   margin: 16px 0 8px;
 }
 .primary {
-  background: #106052;
+  background: #0057fc;
   color: white;
   border-color: transparent;
 }
 .primary:hover {
-  background: #0d4a40;
+  background: #0051d5;
 }
 dialog {
   position: relative;
@@ -306,10 +306,10 @@ dialog {
   width: min(470px, 94vw);
   max-height: 92dvh;
   padding: 30px;
-  box-shadow: 0 20px 80px #122d2844;
+  box-shadow: 0 20px 80px #121b2d44;
 }
 dialog::backdrop {
-  background: #102d2b55;
+  background: #101a2d55;
   backdrop-filter: blur(4px);
 }
 .manager h2 {
@@ -317,7 +317,7 @@ dialog::backdrop {
   font-size: 23px;
 }
 .device {
-  border-bottom: 1px solid #e3e9e5;
+  border-bottom: 1px solid #e3e5e9;
   padding: 12px 0;
 }
 .device button {
@@ -370,7 +370,7 @@ dialog [role='alert'] {
   padding-block: 8px 32px;
 }
 .back-home {
-  color: #20524a;
+  color: #0051d5;
   border-color: transparent;
   padding-inline: 10px;
   margin-left: -10px;
@@ -390,7 +390,7 @@ dialog [role='alert'] {
   border-radius: 13px;
 }
 .module {
-  --panel-shadow: 0 1px 2px #102e2706, 0 5px 18px #102e2706;
+  --panel-shadow: 0 1px 2px #101a2e06, 0 5px 18px #101a2e06;
 }
 .module button.primary:enabled:hover {
   box-shadow: inset 0 0 0 100px #00000012;
@@ -401,7 +401,7 @@ dialog [role='alert'] {
 }
 .module .app-search:focus-within,
 .picker-search:focus-within {
-  box-shadow: 0 0 0 2px var(--app-color, #106052);
+  box-shadow: 0 0 0 2px var(--app-color, #0057fc);
 }
 .module :is(input, textarea, select) {
   accent-color: var(--app-color);
@@ -428,7 +428,7 @@ dialog [role='alert'] {
   max-width: 44ch;
   margin: 8px auto;
   text-wrap: balance;
-  color: #455d58;
+  color: #454d5d;
 }
 @media (max-width: 600px) {
   .module .app-title {
@@ -568,9 +568,9 @@ blockquote {
   width: min(420px, calc(100vw - 28px));
   padding: 12px 12px 12px 14px;
   background: white;
-  border: 1px solid #d5dfd9;
+  border: 1px solid #d5d8df;
   border-radius: 18px;
-  box-shadow: 0 12px 40px #122d2833;
+  box-shadow: 0 12px 40px #121b2d33;
 }
 .incoming > span {
   display: grid;
@@ -594,5 +594,5 @@ blockquote {
   white-space: nowrap;
 }
 .incoming small {
-  color: #5b6f6a;
+  color: #5b626f;
 }

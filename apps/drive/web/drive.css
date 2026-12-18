@@ -24,7 +24,7 @@
   border-color: #b9d1c6;
 }
 .drive-muted {
-  color: #5b706b;
+  color: #5b6270;
   font-size: 13px;
 }
 .drive-row {
@@ -48,7 +48,7 @@
   flex-wrap: wrap;
 }
 .drive-head small {
-  color: #526765;
+  color: #525967;
 }
 .drive-actions {
   flex-wrap: wrap;
@@ -81,7 +81,7 @@
   flex-wrap: wrap;
   gap: 2px;
   margin: 18px 0 10px;
-  color: #526765;
+  color: #525967;
 }
 .drive-crumb {
   display: inline-flex;
@@ -110,7 +110,7 @@
   }
 }
 .drive-list {
-  border: 1px solid #dbe3de;
+  border: 1px solid #dbdee3;
   border-radius: 14px;
   background: white;
   overflow: hidden;
@@ -121,16 +121,16 @@
   align-items: center;
   gap: 10px;
   padding: 4px 10px;
-  border-top: 1px solid #eef2ef;
+  border-top: 1px solid #eeeff2;
   min-height: 44px;
 }
 .drive-th {
   border-top: 0;
   font-size: 12px;
   font-weight: 600;
-  color: #5b706b;
+  color: #5b6270;
   min-height: 34px;
-  background: #f8faf7;
+  background: #f7f8fa;
 }
 .drive-tr.selected {
   background: #eaf4ef;
@@ -184,8 +184,8 @@
   padding: 3px 9px;
   border-radius: 999px;
   white-space: nowrap;
-  background: #eef2ef;
-  color: #3d514d;
+  background: #eeeff2;
+  color: #3d4451;
 }
 .drive-badge.local {
   background: #e1f3ea;
@@ -222,11 +222,11 @@
   justify-items: center;
   gap: 8px;
   padding: 48px 16px;
-  color: #5b706b;
-  border-top: 1px solid #eef2ef;
+  color: #5b6270;
+  border-top: 1px solid #eeeff2;
 }
 .drive.dropping .drive-list {
-  outline: 3px dashed #478579;
+  outline: 3px dashed #0057fc;
   outline-offset: 4px;
 }
 .drive-overlay {
@@ -236,14 +236,14 @@
   place-content: center;
   justify-items: center;
   gap: 8px;
-  background: #f8faf7cc;
+  background: #f7f8facc;
   border-radius: 16px;
-  color: #106052;
+  color: #0057fc;
   font-weight: 600;
   pointer-events: none;
 }
 .drive-details {
-  border: 1px solid #dbe3de;
+  border: 1px solid #dbdee3;
   border-radius: 14px;
   background: white;
   padding: 14px 16px;
@@ -314,9 +314,9 @@
 .drive-pdf {
   width: 100%;
   height: 460px;
-  border: 1px solid #dbe3de;
+  border: 1px solid #dbdee3;
   border-radius: 10px;
-  background: #f3f5f4;
+  background: #f3f4f5;
 }
 .drive-img {
   max-width: 100%;
@@ -330,7 +330,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 13px;
-  background: #f8faf7;
+  background: #f7f8fa;
   border-radius: 10px;
   padding: 10px 12px;
   margin: 0;
@@ -343,7 +343,7 @@
   margin: 0;
 }
 .drive-meta dt {
-  color: #5b706b;
+  color: #5b6270;
 }
 .drive-meta dd {
   margin: 0;
@@ -376,7 +376,7 @@
 .drive-modal {
   position: fixed;
   inset: 0;
-  background: #162e2e55;
+  background: #161e2e55;
   display: grid;
   place-items: center;
   z-index: 20;

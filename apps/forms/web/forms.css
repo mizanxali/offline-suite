@@ -2,10 +2,10 @@
 .forms {
   --accent: #864db8;
   --accent-soft: #f1e9f8;
-  --rule: #dbe3de;
-  --muted: #526765;
+  --rule: #dbdee3;
+  --muted: #525967;
   margin-top: 20px;
-  color: #162e2e;
+  color: #161e2e;
 }
 .forms h1,
 .forms h2,
@@ -201,7 +201,7 @@
   flex: none;
   width: 14px;
   height: 14px;
-  border: 2px solid #9aa9a5;
+  border: 2px solid #9a9fa9;
   border-radius: 50%;
 }
 .forms-box {
@@ -213,7 +213,7 @@
 }
 .forms-preview-line {
   color: var(--muted);
-  border-bottom: 1px dotted #b8c4c0;
+  border-bottom: 1px dotted #b8bcc4;
   padding: 4px 0;
   max-width: 320px;
   font-size: 14px;
@@ -261,7 +261,7 @@
   gap: 10px;
   padding: 12px 0;
   border-top: 1px solid var(--rule);
-  background: #f8faf7;
+  background: #f7f8fa;
 }
 .forms-bar small {
   color: var(--muted);
@@ -302,7 +302,7 @@
 .forms-bar-track {
   height: 14px;
   border-radius: 7px;
-  background: #eef1ef;
+  background: #eeeff1;
   overflow: hidden;
 }
 .forms-bar-fill {

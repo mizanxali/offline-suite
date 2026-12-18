@@ -56,11 +56,11 @@
   flex: 1;
   min-width: 220px;
   max-width: 460px;
-  border: 1px solid #d9e2dc;
+  border: 1px solid #d9dce2;
   border-radius: 12px;
   background: white;
   padding: 0 6px 0 12px;
-  color: #5b706b;
+  color: #5b6270;
 }
 .maps-search input {
   flex: 1;
@@ -70,7 +70,7 @@
   background: transparent;
 }
 .maps-sync {
-  color: #526765;
+  color: #525967;
 }
 .maps .live {
   margin-left: auto;
@@ -97,7 +97,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 14px;
-  border: 1px solid #dbe3de;
+  border: 1px solid #dbdee3;
   background: #f1efe9;
   touch-action: none;
   user-select: none;
@@ -261,7 +261,7 @@
   left: 12px;
   bottom: 26px;
   font-size: 11px;
-  color: #3b4744;
+  color: #3b3f47;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -269,7 +269,7 @@
 }
 .maps-scale span {
   height: 6px;
-  border: 1.5px solid #3b4744;
+  border: 1.5px solid #3b3f47;
   border-top: 0;
 }
 .maps-attrib {
@@ -277,7 +277,7 @@
   right: 0;
   bottom: 0;
   font-size: 10.5px;
-  color: #3b4744;
+  color: #3b3f47;
   background: #ffffffcc;
   padding: 2px 8px;
   border-top-left-radius: 8px;
@@ -320,7 +320,7 @@
 }
 .maps-list button:hover,
 .maps-peer-row:hover {
-  background: #eaf1ee;
+  background: #eaecf1;
 }
 .maps-list span,
 .maps-peer-row span {
@@ -339,7 +339,7 @@
 }
 .maps-list small,
 .maps-peer-row small {
-  color: #5b706b;
+  color: #5b6270;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -354,7 +354,7 @@
   display: grid;
   gap: 10px;
   background: white;
-  border: 1px solid #dbe3de;
+  border: 1px solid #dbdee3;
   border-radius: 14px;
   padding: 14px;
 }
@@ -381,20 +381,20 @@
 }
 .maps-title:hover,
 .maps-title:focus {
-  border-color: #d9e2dc;
+  border-color: #d9dce2;
 }
 .maps-card textarea {
   resize: vertical;
-  border: 1px solid #d9e2dc;
+  border: 1px solid #d9dce2;
   border-radius: 10px;
   padding: 8px 10px;
   outline: none;
 }
 .maps-card textarea:focus {
-  border-color: #478579;
+  border-color: #0057fc;
 }
 .maps-muted {
-  color: #5b706b;
+  color: #5b6270;
 }
 .maps-muted.small {
   font-size: 12.5px;
@@ -402,7 +402,7 @@
 .maps-coords {
   font-variant-numeric: tabular-nums;
   font-size: 13px;
-  color: #3b4744;
+  color: #3b3f47;
 }
 .maps-big {
   display: flex;
@@ -428,13 +428,13 @@
   box-shadow: 0 0 0 1px #0002;
 }
 .maps-swatches button.on {
-  box-shadow: 0 0 0 2px #162e2e;
+  box-shadow: 0 0 0 2px #161e2e;
 }
 .maps-end-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid #dbe3de;
+  border: 1px solid #dbdee3;
   border-radius: 10px;
   padding: 6px 6px 6px 10px;
 }
@@ -463,7 +463,7 @@
 .maps-live {
   display: grid;
   gap: 8px;
-  border-top: 1px solid #dbe3de;
+  border-top: 1px solid #dbdee3;
   padding-top: 12px;
   font-size: 14px;
 }
@@ -497,7 +497,7 @@
   left: 50%;
   bottom: 28px;
   transform: translateX(-50%);
-  background: #162e2e;
+  background: #161e2e;
   color: white;
   border-radius: 12px;
   padding: 8px 8px 8px 16px;

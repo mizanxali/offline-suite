@@ -64,11 +64,11 @@ export default function WallPicker({
           paddingHorizontal: 10,
           paddingVertical: 8,
           borderRadius: 8,
-          backgroundColor: '#e8efeb',
+          backgroundColor: '#e8eaef',
           opacity: pressed ? 0.7 : 1,
         })}
       >
-        <Text style={{ fontSize: 15, color: '#162e2e' }}>{value}</Text>
+        <Text style={{ fontSize: 15, color: '#161e2e' }}>{value}</Text>
       </Pressable>
     );
   return (

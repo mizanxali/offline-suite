@@ -446,7 +446,7 @@ function MapScreen({ w, space }: { w: Workspace; space: string }) {
                   }}
                 />
               ))}
-              {sel?.kind === 'point' && <Pin at={toScr(pack.project(sel.pos))} color="#5b6b68" title="Dropped pin" selected ghost />}
+              {sel?.kind === 'point' && <Pin at={toScr(pack.project(sel.pos))} color="#5b606b" title="Dropped pin" selected ghost />}
               {sel?.kind === 'poi' && (() => {
                 const poi = poiById(pack, sel.id);
                 return poi ? <Pin at={toScr(poi)} color="#d0453b" title={poi.name} selected ghost /> : null;

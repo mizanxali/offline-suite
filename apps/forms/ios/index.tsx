@@ -187,7 +187,7 @@ function Fill({ w, space, form, results }: { w: Workspace; space: string; form: 
                 style={s.input}
                 accessibilityLabel={q.title}
                 placeholder="Your answer"
-                placeholderTextColor="#8a9a96"
+                placeholderTextColor="#8a8f9a"
                 maxLength={LIMITS.text}
                 value={typeof v === 'string' ? v : ''}
                 onChangeText={(t) => fill.set(q.id, t)}
@@ -222,7 +222,7 @@ function Fill({ w, space, form, results }: { w: Workspace; space: string; form: 
                     onPress={() => fill.toggle(q.id, o)}
                     style={s.option}
                   >
-                    {on ? <SquareCheck size={22} color={ACCENT} /> : <Square size={22} color="#9aa9a5" />}
+                    {on ? <SquareCheck size={22} color={ACCENT} /> : <Square size={22} color="#9a9fa9" />}
                     <Text style={s.optionText}>{o}</Text>
                   </Pressable>
                 );
@@ -352,7 +352,7 @@ const s = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#9aa9a5',
+    borderColor: '#9a9fa9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -382,7 +382,7 @@ const s = StyleSheet.create({
   banner: { backgroundColor: '#fff4d6', padding: 10, borderRadius: 10 },
   bannerText: { color: '#5c4300', fontSize: 13 },
   count: { fontVariant: ['tabular-nums'], fontWeight: '600', color: p.ink },
-  track: { height: 12, borderRadius: 6, backgroundColor: '#eef1ef', overflow: 'hidden' },
+  track: { height: 12, borderRadius: 6, backgroundColor: '#eeeff1', overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6, backgroundColor: ACCENT },
   button: {
     backgroundColor: ACCENT,

@@ -885,7 +885,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 4,
     borderRadius: 99,
-    backgroundColor: '#1d2422cc',
+    backgroundColor: '#1d1f24cc',
   },
   pad: {
     height: 120,
@@ -898,6 +898,6 @@ const s = StyleSheet.create({
     borderColor: p.rule,
   },
   padNext: { backgroundColor: ACCENT, borderColor: ACCENT, gap: 6 },
-  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#b9c2bf' },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#b9bcc2' },
   dotLive: { backgroundColor: '#1f8a4c' },
 });

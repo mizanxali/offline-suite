@@ -510,7 +510,7 @@ const s = StyleSheet.create({
   searchInput: { flex: 1, minHeight: 46, color: p.ink, fontSize: 16 },
   clear: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   label: { fontWeight: '600', color: p.ink, textAlign: 'center' },
-  pressed: { transform: [{ scale: 0.96 }], backgroundColor: '#edf2ef' },
+  pressed: { transform: [{ scale: 0.96 }], backgroundColor: '#edeff2' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   tile: {
     backgroundColor: 'white',
@@ -564,7 +564,7 @@ const s = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: p.rule,
-    shadowColor: '#122d28',
+    shadowColor: '#121b2d',
     shadowOpacity: 0.2,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },

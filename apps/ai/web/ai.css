@@ -2,8 +2,8 @@
 .ai {
   --ai: #8057bb;
   --ai-soft: #f3eefa;
-  --line: #dfe6e1;
-  --muted: #526765;
+  --line: #dfe1e6;
+  --muted: #525967;
   margin-top: 20px;
 }
 .ai h1,
@@ -61,7 +61,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #9aa8a4;
+  background: #9a9fa8;
   flex: none;
 }
 .ai-where.here .dot,
@@ -118,7 +118,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid #d9e2dc;
+  border: 1px solid #d9dce2;
   border-radius: 12px;
   padding: 0 12px;
   margin: 14px 0 8px;
@@ -249,7 +249,7 @@
   font-size: 12px;
   border-radius: 99px;
   padding: 2px 10px;
-  background: #eef2ef;
+  background: #eeeff2;
   color: var(--muted);
 }
 .ai-chip.done {

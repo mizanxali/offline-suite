@@ -426,7 +426,7 @@ function MonthView({
                 <Text
                   style={[
                     s.num,
-                    monthOf(d) !== monthOf(date) && { color: '#a3b0ad' },
+                    monthOf(d) !== monthOf(date) && { color: '#a3a7b0' },
                     d === now && { backgroundColor: ACCENT, color: 'white' },
                   ]}
                 >

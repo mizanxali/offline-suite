@@ -1,8 +1,8 @@
 /* Offline Sites. Every rule is scoped under .sites so the shell is unaffected. */
 .sites {
-  --rule: #dbe3de;
-  --ink: #162e2e;
-  --muted: #526765;
+  --rule: #dbdee3;
+  --ink: #161e2e;
+  --muted: #525967;
   --accent: #506bc1;
   --soft: #eef1fb;
   margin-top: 20px;

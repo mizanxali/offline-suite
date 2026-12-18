@@ -20,9 +20,9 @@ const size = (n: number) =>
 const DOT = {
   local: '#148059',
   nearby: '#d39b21',
-  away: '#c2ccc7',
-  nowhere: '#c2ccc7',
-  checking: '#c2ccc7',
+  away: '#c2c5cc',
+  nowhere: '#c2c5cc',
+  checking: '#c2c5cc',
 };
 
 export function AssetPicker({ w }: { w: Workspace }) {

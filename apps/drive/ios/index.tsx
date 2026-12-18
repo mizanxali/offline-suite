@@ -372,7 +372,7 @@ const tones: Record<string, { bg: string; fg: string }> = {
   peer: { bg: '#e4eefa', fg: '#1d4f8a' },
   transferring: { bg: '#fff4dc', fg: '#6b4a00' },
   unavailable: { bg: '#f6e9e8', fg: '#84302a' },
-  none: { bg: '#eef2ef', fg: '#3d514d' },
+  none: { bg: '#eeeff2', fg: '#3d4451' },
 };
 function Badge({ a, kept }: { a: Availability | null; kept: boolean }) {
   const t = tones[a?.state ?? 'none'] ?? tones.none;
@@ -1009,7 +1009,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: '#d5dfd9',
+    borderColor: '#d5d8df',
     backgroundColor: 'white',
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -1041,7 +1041,7 @@ const s = StyleSheet.create({
   quietText: { fontSize: 15, color: p.accent, fontWeight: '500' },
   input: {
     borderWidth: 1,
-    borderColor: '#d9e2dc',
+    borderColor: '#d9dce2',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1049,5 +1049,5 @@ const s = StyleSheet.create({
     backgroundColor: 'white',
     color: p.ink,
   },
-  image: { width: '100%', height: 320, borderRadius: 10, backgroundColor: '#f3f5f4' },
+  image: { width: '100%', height: 320, borderRadius: 10, backgroundColor: '#f3f4f5' },
 });

@@ -761,7 +761,7 @@ const s = StyleSheet.create({
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   face: { alignItems: 'center', justifyContent: 'center' },
-  faceText: { fontWeight: '700', color: '#2c3a38', fontSize: 15 },
+  faceText: { fontWeight: '700', color: '#2c313a', fontSize: 15 },
   input: {
     color: p.ink,
     fontSize: 16,

@@ -14,8 +14,8 @@ for size in [16, 32, 128, 256, 512] {
     let square = NSBezierPath(
       roundedRect: NSRect(x: 96, y: 96, width: 832, height: 832), xRadius: 186, yRadius: 186)
     NSGradient(
-      starting: NSColor(srgbRed: 0.03, green: 0.27, blue: 0.23, alpha: 1),
-      ending: NSColor(srgbRed: 0.08, green: 0.57, blue: 0.46, alpha: 1))!.draw(
+      starting: NSColor(srgbRed: 0.0, green: 0.255, blue: 0.761, alpha: 1),
+      ending: NSColor(srgbRed: 0.169, green: 0.447, blue: 1.0, alpha: 1))!.draw(
         in: square, angle: 70)
     for layer in 0...2 {
       let y = CGFloat(357 + layer * 149)

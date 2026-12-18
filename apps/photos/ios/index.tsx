@@ -367,7 +367,7 @@ function Tile({
   const src = useImageSource(library, hash, local, fileUri);
   const name = (a: string) => deviceName(a, state.peers.self);
   return (
-    <Pressable accessibilityRole="imagebutton" accessibilityLabel={photo.name} onPress={onOpen} style={{ width: size, height: size, backgroundColor: '#e9eeeb' }}>
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel={photo.name} onPress={onOpen} style={{ width: size, height: size, backgroundColor: '#e9ebee' }}>
       {src ? (
         <Image source={{ uri: src }} style={{ width: size, height: size }} resizeMode="cover" />
       ) : (
@@ -442,11 +442,11 @@ function Viewer({
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={{ width, height: Math.min(width * ratio, width * 1.4), backgroundColor: '#0d1413', justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ width, height: Math.min(width * ratio, width * 1.4), backgroundColor: '#0d0f14', justifyContent: 'center', alignItems: 'center' }}>
           {big || small ? (
             <Image source={{ uri: big ?? small! }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
           ) : (
-            <StatusIcon a={original} size={40} color="#c9d3cf" />
+            <StatusIcon a={original} size={40} color="#c9ccd3" />
           )}
           {!big && small && (
             <Text style={s.previewNote}>Preview · {describe(original, name)}</Text>

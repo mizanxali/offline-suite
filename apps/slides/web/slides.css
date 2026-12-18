@@ -3,9 +3,9 @@
 .slides-app {
   margin-top: 20px;
   --sl-accent: #945504;
-  --sl-rule: #dbe3de;
-  --sl-muted: #526765;
-  --sl-paper: #f8faf7;
+  --sl-rule: #dbdee3;
+  --sl-muted: #525967;
+  --sl-paper: #f7f8fa;
 }
 .slides-app h1 {
   margin: 0;
@@ -179,7 +179,7 @@
   container-type: inline-size;
   overflow: hidden;
   background: #fff;
-  color: #1d2422;
+  color: #1d1f24;
   user-select: none;
 }
 .sl-el {
@@ -380,7 +380,7 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #b9c2bf;
+  background: #b9bcc2;
 }
 .sl-dot.live {
   background: #1f8a4c;
@@ -411,7 +411,7 @@
   gap: 8px;
   padding: 6px 10px;
   border-radius: 12px;
-  background: #1d2422d9;
+  background: #1d1f24d9;
   font-size: 13px;
   opacity: 0;
   transition: opacity 0.2s;
@@ -434,7 +434,7 @@
 .sl-show.presenter {
   align-items: stretch;
   justify-content: stretch;
-  background: #151c1b;
+  background: #15171c;
 }
 .sl-presenter {
   display: grid;
@@ -452,7 +452,7 @@
   margin: 0 0 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #b9c2bf;
+  color: #b9bcc2;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }

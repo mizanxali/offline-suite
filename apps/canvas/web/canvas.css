@@ -2,8 +2,8 @@
 .canvas-app {
   margin-top: 20px;
   --cv-accent: #c45028;
-  --cv-rule: #dbe3de;
-  --cv-muted: #526765;
+  --cv-rule: #dbdee3;
+  --cv-muted: #525967;
 }
 .canvas-app h1 {
   margin: 0;
@@ -91,7 +91,7 @@
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: #22322f;
+  color: #222732;
 }
 .canvas-app .tool:hover:not(:disabled) {
   background: #0000000d;
@@ -132,7 +132,7 @@
   border: 1px solid var(--cv-rule);
   border-radius: 16px;
   background-color: #fbfcfa;
-  background-image: radial-gradient(circle, #cdd6d1 1px, transparent 1.2px);
+  background-image: radial-gradient(circle, #cdd0d6 1px, transparent 1.2px);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;

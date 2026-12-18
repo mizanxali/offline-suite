@@ -20,7 +20,7 @@ dialog.picker {
   gap: 8px;
 }
 .picker-tabs button.on {
-  background: #106052;
+  background: #0057fc;
   color: white;
   border-color: transparent;
 }
@@ -32,7 +32,7 @@ dialog.picker {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid #d5dfd9;
+  border: 1px solid #d5d8df;
   border-radius: 10px;
   padding: 0 12px;
 }
@@ -55,7 +55,7 @@ dialog.picker {
   justify-content: flex-start;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid #e3e9e5;
+  border-bottom: 1px solid #e3e5e9;
   border-radius: 0;
   padding: 10px 6px;
   font-weight: 400;
@@ -74,7 +74,7 @@ dialog.picker {
 }
 .picker-list small,
 .picker-muted {
-  color: #526765;
+  color: #525967;
   font-size: 13px;
 }
 .picker-foot {
@@ -85,7 +85,7 @@ dialog.picker {
   height: 9px;
   border-radius: 50%;
   flex: none;
-  background: #c2ccc7;
+  background: #c2c5cc;
 }
 .picker-dot.local {
   background: #148059;

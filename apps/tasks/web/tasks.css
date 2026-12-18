@@ -1,9 +1,9 @@
 /* Offline Tasks. Every rule is scoped under .tasks so the shell is unaffected. */
 .tasks {
   --tasks-accent: #1966c6;
-  --tasks-ink: #162e2e;
-  --tasks-muted: #526765;
-  --tasks-rule: #dbe3de;
+  --tasks-ink: #161e2e;
+  --tasks-muted: #525967;
+  --tasks-rule: #dbdee3;
   margin-top: 20px;
 }
 .tasks h1 {

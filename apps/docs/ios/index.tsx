@@ -225,7 +225,7 @@ const s = StyleSheet.create({
   buttonText: { fontWeight: '600', color: p.ink },
   titleInput: { fontSize: 22, fontWeight: '700', color: p.ink, paddingVertical: 4 },
   status: { color: p.muted, fontSize: 13 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#b9c4bf' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#b9bdc4' },
   note: { padding: 8, borderRadius: 8, backgroundColor: '#fff6e0', fontSize: 13 },
   textInput: {
     flex: 1,

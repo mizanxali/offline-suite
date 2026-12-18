@@ -1,8 +1,8 @@
 /* Offline Sheets. Every rule is scoped under .sheets so the shell is unaffected. */
 .sheets {
-  --rule: #dbe3de;
-  --ink: #162e2e;
-  --muted: #526765;
+  --rule: #dbdee3;
+  --ink: #161e2e;
+  --muted: #525967;
   --accent: #148059;
   --sel: #e3f2ea;
   margin-top: 20px;
@@ -139,7 +139,7 @@
 .sheets-grid th {
   position: sticky;
   top: 0;
-  background: #f1f5f2;
+  background: #f1f2f5;
   color: var(--muted);
   font-weight: 500;
   border: 1px solid var(--rule);
@@ -160,7 +160,7 @@
   color: var(--ink);
 }
 .sheets-grid td {
-  border: 1px solid #e7ece8;
+  border: 1px solid #e7e9ec;
   min-width: 84px;
   max-width: 160px;
   height: 24px;
@@ -248,13 +248,13 @@
 }
 .sheets-table th,
 .sheets-table td {
-  border-bottom: 1px solid #e7ece8;
+  border-bottom: 1px solid #e7e9ec;
   padding: 6px 10px;
   text-align: left;
   white-space: nowrap;
 }
 .sheets-table th {
-  background: #f1f5f2;
+  background: #f1f2f5;
   font-weight: 600;
 }
 .sheets-table td.id {

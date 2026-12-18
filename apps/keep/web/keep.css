@@ -1,7 +1,7 @@
 /* Offline Keep. Every rule is scoped under .keep so the shell is unaffected. */
 .keep {
   --note: #fff;
-  --note-ink: #162e2e;
+  --note-ink: #161e2e;
   margin-top: 20px;
 }
 .keep h1 {
@@ -22,7 +22,7 @@
   flex-wrap: wrap;
 }
 .keep-head small {
-  color: #526765;
+  color: #525967;
 }
 .keep-search {
   display: flex;
@@ -30,11 +30,11 @@
   gap: 8px;
   flex: 1;
   max-width: 420px;
-  border: 1px solid #d9e2dc;
+  border: 1px solid #d9dce2;
   border-radius: 12px;
   background: white;
   padding: 0 12px;
-  color: #5b706b;
+  color: #5b6270;
 }
 .keep-search input {
   border: 0;
@@ -52,8 +52,8 @@
   padding: 6px 14px;
 }
 .keep-views button.active {
-  background: #106052;
-  border-color: #106052;
+  background: #0057fc;
+  border-color: #0057fc;
   color: white;
 }
 .keep-row {
@@ -66,7 +66,7 @@
   flex: 1;
 }
 .keep-muted {
-  color: #526765;
+  color: #525967;
   font-size: 13px;
 }
 .keep-empty {
@@ -92,9 +92,9 @@
   max-width: 600px;
   margin: 0 auto 30px;
   background: white;
-  border: 1px solid #d9e2dc;
+  border: 1px solid #d9dce2;
   border-radius: 14px;
-  box-shadow: 0 2px 10px #122d2812;
+  box-shadow: 0 2px 10px #121b2d12;
   padding: 10px 14px;
   display: grid;
   gap: 6px;
@@ -108,7 +108,7 @@
   flex: 1;
   justify-content: flex-start;
   border: 0;
-  color: #526765;
+  color: #525967;
   font-weight: 500;
   background: transparent;
 }
@@ -138,7 +138,7 @@
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #526765;
+  color: #525967;
   margin: 8px 4px 10px;
 }
 .keep-grid {
@@ -160,7 +160,7 @@
   gap: 8px;
 }
 .keep-card:hover {
-  box-shadow: 0 2px 12px #122d2826;
+  box-shadow: 0 2px 12px #121b2d26;
 }
 .keep-card h3 {
   font-size: 16px;
@@ -274,13 +274,13 @@
   border: 1px solid #00000029;
 }
 .keep .keep-swatch[aria-checked='true'] {
-  outline: 2px solid #106052;
+  outline: 2px solid #0057fc;
   outline-offset: 2px;
 }
 .keep-overlay {
   position: fixed;
   inset: 0;
-  background: #102d2b55;
+  background: #101a2d55;
   display: grid;
   place-items: center;
   z-index: 10;
@@ -293,7 +293,7 @@
   max-height: 92dvh;
   overflow: auto;
   border-radius: 18px;
-  box-shadow: 0 20px 80px #122d2844;
+  box-shadow: 0 20px 80px #121b2d44;
   padding: 18px 20px 12px;
   display: grid;
   gap: 10px;
@@ -307,7 +307,7 @@
   display: grid;
   justify-items: center;
   gap: 10px;
-  color: #8a9a97;
+  color: #8a8f9a;
   padding: 60px 0;
 }
 

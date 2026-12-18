@@ -428,7 +428,7 @@ const s = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   name: { fontSize: 16, color: p.ink, fontWeight: '500' },
   small: { fontSize: 12, color: p.muted },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#b9c4c0' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#b9bdc4' },
   dotOn: { backgroundColor: '#2aa36b' },
   actions: { flexDirection: 'row', gap: 4 },
   iconButton: {

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { PAD, readPad, savePad, type Workspace } from '@suite/workspace';
 export const palette = {
-  ink: '#162e2e',
-  muted: '#526765',
-  accent: '#106052',
-  paper: '#f8faf7',
-  rule: '#dbe3de',
+  ink: '#161e2e',
+  muted: '#525967',
+  accent: '#0057fc',
+  paper: '#f7f8fa',
+  rule: '#dbdee3',
 };
 export function short(address: string) {
   return address.slice(0, 9) + '…' + address.slice(-5);

@@ -327,7 +327,7 @@ function SourceIcon({ kind }: { kind: string }) {
   return <Icon size={18} color={AI} />;
 }
 
-const dot = { here: '#1d8a5a', reachable: '#1d8a5a', away: '#c9860a', unavailable: '#c7433b', none: '#9aa8a4' };
+const dot = { here: '#1d8a5a', reachable: '#1d8a5a', away: '#c9860a', unavailable: '#c7433b', none: '#9a9fa8' };
 function WhereBadge({ where }: { where: Where }) {
   return (
     <View style={s.where} accessibilityRole="text">
@@ -455,7 +455,7 @@ const s = StyleSheet.create({
   chip: {
     fontSize: 12,
     color: p.muted,
-    backgroundColor: '#eef2ef',
+    backgroundColor: '#eeeff2',
     borderRadius: 99,
     paddingVertical: 3,
     paddingHorizontal: 9,
