@@ -516,3 +516,54 @@ test('the site model shows the draft, publishes and reports the reader view', as
     await w.close();
   }
 });
+
+test('image availability uses files.has without reading bytes, and a cleared cache withdraws the holder record', async () => {
+  const w = await createTestWorkspace();
+  const space = w.snapshot().space!;
+  const self = w.snapshot().address;
+  let reads = 0;
+  const read = w.files.read.bind(w.files);
+  w.files.read = (hash: string) => (reads++, read(hash));
+  try {
+    const site = await createSite(w, space, { title: 'Wiki', sample: true });
+    const hash = Object.keys((await readSite(w.data, space, site))!.assets)[0];
+    assert.deepEqual((await readSite(w.data, space, site))!.holders[hash], [self]);
+
+    // Opening the site finds the bytes with `has`, never reading them.
+    let model = new SiteModel(w, space, site);
+    await model.start();
+    assert.deepEqual(model.availability(hash), { status: 'local' });
+    assert.equal(reads, 0, 'no bytes read to decide availability');
+    model.close();
+
+    // The cache is cleared: the next open withdraws this device's holder record.
+    await w.files.evict(hash);
+    model = new SiteModel(w, space, site);
+    await model.start();
+    assert.equal(model.availability(hash).status, 'unavailable');
+    assert.equal((await readSite(w.data, space, site))!.holders[hash], undefined);
+    assert.equal(model.getState().site!.holders[hash], undefined);
+    assert.ok(
+      model.getState().check.problems.some((p) => /linked device/.test(p)),
+      'publishing now says no device holds it',
+    );
+    model.close();
+
+    // The bytes come back: the device claims the image again.
+    const again = await w.files.put(sampleBanner());
+    assert.equal(again.hash, hash);
+    model = new SiteModel(w, space, site);
+    await model.start();
+    assert.deepEqual(model.availability(hash), { status: 'local' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual((await readSite(w.data, space, site))!.holders[hash], [self]);
+    // Bytes believed local but gone when read are withdrawn at once.
+    await w.files.evict(hash);
+    assert.equal(await model.read(hash), null);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal((await readSite(w.data, space, site))!.holders[hash], undefined);
+    model.close();
+  } finally {
+    await w.close();
+  }
+});

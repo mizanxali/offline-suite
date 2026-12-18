@@ -286,3 +286,96 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Sharing with people and reader mode */
+h2.sites-title {
+  margin: 0;
+  min-width: 0;
+}
+h2.sites-title:hover {
+  border-color: transparent;
+  background: transparent;
+}
+.sites-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: 99px;
+  padding: 3px 10px;
+}
+.sites-share {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: white;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  max-width: 640px;
+}
+.sites-share p {
+  margin: 6px 0;
+}
+.sites-share .sites-close {
+  margin-left: auto;
+  padding: 2px 9px;
+  font-size: 18px;
+  line-height: 1;
+}
+.sites-share-form {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+.sites-share-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sites-share-form input,
+.sites-share-form select {
+  font: inherit;
+  color: var(--ink);
+}
+.sites-readers {
+  border-top: 1px solid var(--rule);
+  margin-top: 10px;
+  padding-top: 8px;
+}
+.sites-reader-space {
+  margin-top: 6px;
+}
+.sites-reader-space ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.sites-reader-space li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+}
+.sites .sites-link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding: 0 4px;
+  font-size: 13px;
+}
+.sites-modal {
+  position: fixed;
+  inset: 0;
+  background: #0006;
+  display: grid;
+  place-items: center;
+  z-index: 50;
+}
+.sites-me {
+  color: var(--muted);
+  margin-left: auto;
+}
+.sites-me code {
+  font-size: 12px;
+}

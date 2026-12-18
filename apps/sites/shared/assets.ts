@@ -1,5 +1,6 @@
 import type { EngineEvent, Workspace } from '@suite/workspace';
 import { GROUP_BLOB_MAX, validHash } from './schema';
+import { fetchSharedImage } from './share';
 
 // Where the bytes behind a site image are, and fetching them. Bytes live in
 // the shared content-hash cache (`workspace.files`), the same one Drive and
@@ -8,6 +9,10 @@ import { GROUP_BLOB_MAX, validHash } from './schema';
 // Transfer per hash:  idle -> requesting -> done | failed
 // A refusal from the holder being asked moves on to the next untried holder.
 // Bytes are accepted in every phase (late arrival, or another app fetched them).
+//
+// In the personal space the holders asked are this person's linked devices
+// (`files.request`). In a reader space (a group space someone shared a site
+// into) they are the space's current members, asked with `fetchSharedImage`.
 
 export type Transfer =
   | { phase: 'idle' }
@@ -57,7 +62,11 @@ export function availability(input: {
 }
 
 /** Plain-language state for an image. `name` labels a device address. */
-export function describe(a: Availability, name: (address: string) => string = (x) => x) {
+export function describe(
+  a: Availability,
+  name: (address: string) => string = (x) => x,
+  reader = false,
+) {
   switch (a.status) {
     case 'local':
       return 'On this device';
@@ -68,7 +77,9 @@ export function describe(a: Availability, name: (address: string) => string = (x
     case 'unavailable':
       switch (a.reason) {
         case 'no_holder':
-          return 'Missing: no linked device has this image';
+          return reader
+            ? 'Missing: no device sharing this site has this image'
+            : 'Missing: no linked device has this image';
         case 'holder_away':
           return `Missing: ${name(a.holders[0])} is away`;
         case 'declined':
@@ -91,6 +102,8 @@ export type TrackerOptions = {
   timeoutMs?: number;
   /** Called once bytes for `hash` are verified and stored on this device. */
   onSaved?: (hash: string) => void;
+  /** Called when the cache turns out not to hold bytes this device was believed to hold. */
+  onMissing?: (hash: string) => void;
 };
 
 /**
@@ -107,6 +120,7 @@ export class AssetTracker {
   private listeners = new Set<() => void>();
   private offs: (() => void)[] = [];
   private nearby = new Set<string>();
+  private members: string[] = [];
   /** Increments when a device comes into range, so failed automatic fetches retry once per arrival. */
   epoch = 0;
   private closed = false;
@@ -129,9 +143,22 @@ export class AssetTracker {
     this.version++;
     this.listeners.forEach((fn) => fn());
   }
+  /** A group space someone shared a site into, rather than this person's own space. */
+  get reader() {
+    return this.space !== this.w.snapshot().space;
+  }
+  /** Who can be asked: linked devices, or the reader space's current members. */
   peers(): Peers {
     const s = this.w.snapshot();
-    return { self: s.address, devices: s.devices, nearby: s.nearby };
+    return { self: s.address, devices: this.reader ? this.members : s.devices, nearby: s.nearby };
+  }
+  /** Rereads the reader space's members. Removed members stop being asked. */
+  async refreshMembers() {
+    if (!this.reader) return;
+    const now = ((await this.w.members(this.space).catch(() => null)) ?? []).slice().sort();
+    if (now.join() === this.members.join()) return;
+    this.members = now;
+    this.emit();
   }
 
   start() {
@@ -139,6 +166,7 @@ export class AssetTracker {
     this.offs.forEach((off) => off());
     this.nearby = new Set(this.w.snapshot().nearby);
     this.offs = [this.w.onEvent(this.onEvent), this.w.subscribe(this.onSnapshot)];
+    void this.refreshMembers();
   }
   close() {
     this.closed = true;
@@ -154,13 +182,21 @@ export class AssetTracker {
     const now = new Set(this.w.snapshot().nearby);
     const arrived = [...now].some((a) => !this.nearby.has(a));
     this.nearby = now;
-    if (arrived) this.epoch++;
+    if (arrived) {
+      this.epoch++;
+      void this.refreshMembers();
+    }
     this.emit();
   };
 
   private onEvent = (e: EngineEvent) => {
     if (this.closed || typeof e.hash !== 'string' || !validHash(e.hash)) return;
-    if (e.type === 'asset_saved' && e.space_id === this.space) this.saved(e.hash);
+    // Bytes land in this device's cache, whichever space asked for them.
+    if (
+      e.type === 'asset_saved' &&
+      (e.space_id === this.space || e.space_id === this.w.snapshot().space)
+    )
+      this.saved(e.hash);
     else if (e.type === 'data_attachment_unavailable' && typeof e.peer_id === 'string')
       this.unavailable(e.hash, e.peer_id, typeof e.reason === 'string' ? e.reason : 'unavailable');
   };
@@ -225,18 +261,21 @@ export class AssetTracker {
     }, ms);
     (timer as { unref?: () => void }).unref?.();
     this.timers.set(hash, timer);
-    this.w.files
-      .request(holder, hash, size)
-      .catch(() => this.unavailable(hash, holder, 'rejected'));
+    const ask = this.reader
+      ? fetchSharedImage(this.w, this.space, { hash, size, holders: [holder] })
+      : this.w.files.request(holder, hash, size);
+    ask.catch(() => this.unavailable(hash, holder, 'rejected'));
   }
 
-  /** Looks in the local cache once. Drive or Photos may already have fetched the bytes. */
+  /**
+   * Looks in the local cache once, without reading the bytes
+   * (`files.has`). Drive or Photos may already have fetched them.
+   */
   async probe(hash: string) {
     if (this.local.has(hash)) return true;
     if (this.probed.has(hash)) return false;
     this.probed.add(hash);
-    const bytes = await this.w.files.read(hash).catch(() => null);
-    if (!bytes) return false;
+    if (!(await this.w.files.has(hash).catch(() => false))) return false;
     this.local.add(hash);
     this.set(hash, { phase: 'done' });
     this.emit();
@@ -255,6 +294,7 @@ export class AssetTracker {
     this.sizes.set(hash, size);
     this.holders.set(hash, [...new Set([...(this.holders.get(hash) ?? []), ...holders])]);
     if (await this.probe(hash)) return;
+    if (this.reader) await this.refreshMembers();
     const t = this.transfer(hash);
     if (t.phase === 'requesting' || t.phase === 'done') return;
     if (auto && t.phase === 'failed' && t.epoch >= this.epoch) return;
@@ -298,7 +338,9 @@ export class AssetTracker {
     }
     if (this.local.delete(hash)) {
       this.transfers.delete(hash);
+      this.probed.delete(hash);
       this.emit();
+      this.options.onMissing?.(hash);
     }
     return null;
   }

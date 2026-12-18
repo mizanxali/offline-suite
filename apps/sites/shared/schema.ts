@@ -38,6 +38,8 @@ export const C = {
   assets: 'assets',
   holders: 'holders',
   published: 'published',
+  /** Personal space only: reader spaces (`group:…`) this site is shared into, -> int ms. */
+  readers: 'readers',
   body: 'body',
   manifest: 'manifest',
   page: 'page',
@@ -65,6 +67,8 @@ export const pageDoc = (site: string, page: string) =>
 export const releaseDoc = (site: string, rel: string) =>
   documentId('sites', 'release', `${site}.${rel}`);
 export const snapDoc = (site: string, sha: string) => documentId('sites', 'snap', `${site}.${sha}`);
+/** A group space id, as `workspace.createSpace` returns it. */
+export const READER_SPACE = /^group:[a-zA-Z0-9-]{1,100}$/;
 export const holderKey = (hash: string, address: string) => hash + ':' + address;
 
 /** The part of a document name after `prefix`, when it is a valid ID. */
@@ -93,6 +97,8 @@ export type SiteInfo = {
   holders: Record<string, string[]>;
   /** The release readers should see, or null before the first publish. */
   current: string | null;
+  /** Reader spaces (`group:…`) this site is shared into, oldest first. Personal space only. */
+  readers: string[];
 };
 export type Page = {
   id: string;
@@ -192,6 +198,10 @@ export function parseSite(doc: string, json: unknown): SiteInfo | null {
     assets,
     holders: parseHolders(root[C.holders]),
     current: ID.test(current) ? current : null,
+    readers: Object.entries(obj(root[C.readers]))
+      .filter(([k, v]) => READER_SPACE.test(k) && typeof v === 'number')
+      .sort((a, b) => (a[1] as number) - (b[1] as number) || (a[0] < b[0] ? -1 : 1))
+      .map(([k]) => k),
   };
 }
 

@@ -368,6 +368,22 @@ export async function recordHolder(
   else await data.mapDelete(space, doc, C.holders, holderKey(hash, address));
   await data.flush(space, doc);
 }
+/**
+ * Notes in the personal space that `site` is shared into the reader space
+ * `group`, so every one of this person's devices re-shares after a publish.
+ */
+export async function recordReader(
+  data: Documents,
+  space: string,
+  site: string,
+  group: string,
+  on = true,
+) {
+  const doc = siteDoc(site);
+  if (on) await data.mapSet(space, doc, C.readers, group, int(Date.now()));
+  else await data.mapDelete(space, doc, C.readers, group);
+  await data.flush(space, doc);
+}
 async function recordAsset(
   data: Documents,
   space: string,

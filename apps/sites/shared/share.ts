@@ -1,6 +1,15 @@
-import type { Workspace } from '@suite/workspace';
-import { C, SCHEMA, releaseDoc, siteDoc, snapDoc, type Manifest } from './schema';
-import { readRelease, readSite, readSnapshot } from './store';
+import { SPACE_DOC, hasDoc, type SpaceInfo, type Workspace } from '@suite/workspace';
+import {
+  C,
+  READER_SPACE,
+  SCHEMA,
+  releaseDoc,
+  siteDoc,
+  snapDoc,
+  type Manifest,
+  type SiteInfo,
+} from './schema';
+import { listSites, readRelease, readSite, readSnapshot, recordReader } from './store';
 
 // Publishing to readers who are not this person's devices. A reader space is
 // a group space (`workspace.createSpace`) whose members are other people's
@@ -75,4 +84,156 @@ export async function fetchSharedImage(
   if (!holder) throw Error('No member of this space holds that image.');
   await w.files.requestShared(holder, image.hash, image.size, space);
   return holder;
+}
+
+// ---- Sharing a site with people ---------------------------------------------
+
+/** What the share and reader screens need from a Workspace. */
+export type Sharer = Pick<
+  Workspace,
+  'data' | 'files' | 'snapshot' | 'createSpace' | 'invite' | 'members' | 'spaces'
+>;
+
+export const isAddress = (v: string) => /^off1[0-9a-z]{8,100}$/.test(v);
+
+export type ShareRequest = {
+  /** An existing reader space, or omit to create one named `name`. */
+  space?: string;
+  name?: string;
+  /** Another person's device address to invite. Omit to only (re)share. */
+  peer?: string;
+};
+
+/**
+ * "Share with a person": creates or reuses a reader space, invites `peer`
+ * when given, copies the site's current release into the space and records
+ * the space on the site, so later publishes move the readers' pointer too.
+ * Only the device that created a space can invite into it. The peer must be
+ * in reach while the invite runs (up to 20 s).
+ */
+export async function shareSite(w: Sharer, personal: string, site: string, req: ShareRequest) {
+  const info = await readSite(w.data, personal, site);
+  if (!info) throw Error('This site is not on this device.');
+  if (!info.current) throw Error('Publish the site first. People you share with see published versions only.');
+  const peer = req.peer?.trim();
+  const me = w.snapshot();
+  if (peer !== undefined && peer !== '') {
+    if (!isAddress(peer)) throw Error('That is not a device address. Addresses start with off1.');
+    if (peer === me.address) throw Error('That is this device.');
+    if (me.devices.includes(peer))
+      throw Error('That is one of your own linked devices. It already has your sites.');
+  }
+  let space = req.space;
+  if (space) {
+    if (!READER_SPACE.test(space) || space === personal) throw Error('Choose a reader space.');
+    // Someone else's space would get our pages without our say over who reads them.
+    if (!info.readers.includes(space) && !peer) throw Error('Choose a person to invite.');
+    const members = await w.members(space);
+    if (!members?.includes(me.address)) throw Error('This device is not in that space.');
+  } else space = await w.createSpace(req.name?.trim() || `${info.title} readers`);
+  if (peer && !((await w.members(space)) ?? []).includes(peer)) await w.invite(space, peer);
+  await shareRelease(w, personal, space, site, info.current);
+  if (!info.readers.includes(space)) await recordReader(w.data, personal, site, space);
+  return space;
+}
+
+/** Stops re-sharing `site` into `space`. Readers keep what they already have. */
+export async function forgetReaders(w: Pick<Workspace, 'data'>, personal: string, site: string, space: string) {
+  await recordReader(w.data, personal, site, space, false);
+}
+
+const syncing = new WeakMap<object, Promise<unknown>>();
+
+/**
+ * Re-shares the current release of every site (or just `site`) into each of
+ * its reader spaces this device is a member of, when the space's pointer
+ * lags. Run after a publish on this device and when a publish from another
+ * linked device arrives. Returns the spaces that moved. Serialised per
+ * workspace; failures for one space do not stop the others.
+ */
+export async function syncReaders(w: Sharer, personal: string, site?: string) {
+  const prev = syncing.get(w) ?? Promise.resolve();
+  const run = prev.catch(() => {}).then(() => syncNow(w, personal, site));
+  syncing.set(w, run);
+  return run;
+}
+async function syncNow(w: Sharer, personal: string, only?: string) {
+  const moved: { site: string; space: string; release: string }[] = [];
+  const failed: { site: string; space: string; error: string }[] = [];
+  const me = w.snapshot().address;
+  const sites = only
+    ? [await readSite(w.data, personal, only)].filter((x): x is SiteInfo => !!x)
+    : await listSites(w.data, personal);
+  for (const info of sites) {
+    if (!info.current || !info.readers.length) continue;
+    // Only when this device has the whole release to copy.
+    if (!(await readRelease(w.data, personal, info.id, releaseDoc(info.id, info.current)))) continue;
+    for (const space of info.readers) {
+      try {
+        if (!(await w.members(space))?.includes(me)) continue;
+        if ((await readSite(w.data, space, info.id))?.current === info.current) continue;
+        await shareRelease(w, personal, space, info.id, info.current);
+        moved.push({ site: info.id, space, release: info.current });
+      } catch (e) {
+        failed.push({ site: info.id, space, error: (e as Error).message });
+      }
+    }
+  }
+  return { moved, failed };
+}
+
+/** A reader space of one of this person's sites, as the share screen shows it. */
+export type ReaderSpace = {
+  id: string;
+  name: string;
+  /** Current members, or null when this device is not in the space (another device manages it). */
+  members: string[] | null;
+};
+
+/** The reader spaces `info` is shared into, with names and members where this device knows them. */
+export async function readerSpaces(w: Pick<Workspace, 'spaces'>, info: SiteInfo): Promise<ReaderSpace[]> {
+  const all = new Map((await w.spaces()).map((x) => [x.id, x]));
+  return info.readers.map((id) => {
+    const x = all.get(id);
+    return { id, name: x?.name ?? 'Reader space', members: x ? x.members : null };
+  });
+}
+
+/**
+ * A site someone else shared with this device. `member` is false once this
+ * device was removed from the space: it keeps what it received, and gets no
+ * later versions.
+ */
+export type SharedSite = { space: SpaceInfo; site: SiteInfo; member: boolean };
+
+/**
+ * Sites in group spaces that are not this person's own (own sites live in
+ * the personal space; the publisher's device is also a member of its reader
+ * spaces), including spaces this device was removed from but still holds.
+ * Read only: nothing is created.
+ */
+export async function listSharedSites(
+  w: Pick<Workspace, 'data' | 'spaces'>,
+  personal: string,
+): Promise<SharedSite[]> {
+  const own = new Set((await listSites(w.data, personal)).map((x) => x.id));
+  const joined = await w.spaces();
+  const ids = new Set(joined.map((x) => x.id));
+  const left: SpaceInfo[] = (await w.data.listSpaces().catch(() => [] as string[]))
+    .filter((id) => READER_SPACE.test(id) && id !== personal && !ids.has(id))
+    .map((id) => ({ id, name: null as string | null, members: [] as string[] }));
+  for (const x of left) {
+    if (!(await hasDoc(w.data, x.id, SPACE_DOC).catch(() => false))) continue;
+    const name = await w.data.mapGet(x.id, SPACE_DOC, 'meta', 'name').catch(() => null);
+    if (name?.kind === 'text') x.name = name.value;
+  }
+  const out: SharedSite[] = [];
+  for (const space of [...joined, ...left]) {
+    for (const site of await listSites(w.data, space.id).catch(() => [])) {
+      if (!own.has(site.id) && site.current) out.push({ space, site, member: ids.has(space.id) });
+    }
+  }
+  return out.sort(
+    (a, b) => a.site.title.localeCompare(b.site.title) || (a.space.id < b.space.id ? -1 : 1),
+  );
 }

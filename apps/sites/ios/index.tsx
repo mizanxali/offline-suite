@@ -10,21 +10,27 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ChevronLeft, Globe, Pencil, RotateCcw } from 'lucide-react-native';
+import { ChevronLeft, Globe, Pencil, RotateCcw, Share2, UserMinus, Users } from 'lucide-react-native';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { fromByteArray } from '@suite/workspace/files';
 import { palette as p, useWorkspace } from '@suite/ui';
 import { pickAsset } from '@suite/workspace/pick';
+import ContactPicker from '../../contacts/ios/ContactPicker';
 import {
   connection,
   deviceName,
+  useAddressNames,
   useBody,
   useImageSource,
+  useReaderSync,
+  useSharedSites,
+  useSharing,
   useSite,
   useSites,
 } from '../shared/hooks';
+import { isAddress, type SharedSite } from '../shared/share';
 import { imageMarkup, pageLinkMarkup, parse, safeHref, type Block, type Inline } from '../shared/markup';
-import { IMAGE_MIMES, isImageMime, pageDoc, type Page } from '../shared/schema';
+import { IMAGE_MIMES, isImageMime, pageDoc, type Page, type SiteInfo } from '../shared/schema';
 import type { SiteModel, SiteState } from '../shared/site';
 import { setPageMeta } from '../shared/store';
 import { arrange } from '../shared/tree';
@@ -97,7 +103,17 @@ function Btn({
 function Home({ w, space }: { w: Workspace; space: string }) {
   const ws = useWorkspace(w);
   const { sites, create } = useSites(w, space);
+  const { shared } = useSharedSites(w, space);
+  // Keeps reader spaces on the current release, including publishes from the Mac.
+  useReaderSync(w, space);
   const [open, setOpen] = useState<string | null>(null);
+  const [reading, setReading] = useState<string | null>(null);
+  const key = (x: SharedSite) => x.space.id + '|' + x.site.id;
+  const sharedOpen = shared?.find((x) => key(x) === reading);
+  if (sharedOpen)
+    return (
+      <SharedScreen key={reading!} w={w} personal={space} shared={sharedOpen} back={() => setReading(null)} />
+    );
   if (open && sites?.some((x) => x.id === open))
     return <SiteScreen key={open} w={w} space={space} site={open} back={() => setOpen(null)} />;
   return (
@@ -133,11 +149,77 @@ function Home({ w, space }: { w: Workspace; space: string }) {
             style={({ pressed }) => [s.panel, { opacity: pressed ? 0.7 : 1 }]}
           >
             <Text style={s.head}>{x.title}</Text>
-            <Text style={s.muted}>{x.current ? 'Published' : 'Draft only'}</Text>
+            <Text style={s.muted}>
+              {x.current ? 'Published' : 'Draft only'}
+              {x.readers.length ? ' · Shared with people' : ''}
+            </Text>
           </Pressable>
         ))
       )}
+      <Text style={[s.head, { marginTop: 14 }]}>Shared with me</Text>
+      <Text style={s.muted} selectable>
+        Your address, for someone who wants to share a site with you: {ws.address}
+      </Text>
+      {!!shared?.length && (
+        <>
+          {shared.map((x) => (
+            <Pressable
+              key={key(x)}
+              accessibilityRole="button"
+              accessibilityHint="Opens read only"
+              onPress={() => setReading(key(x))}
+              style={({ pressed }) => [s.panel, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={s.head}>{x.site.title}</Text>
+              <Text style={s.muted}>
+                Read only{x.space.name ? ` · ${x.space.name}` : ''}
+                {x.member ? '' : ' · no longer shared'}
+              </Text>
+            </Pressable>
+          ))}
+        </>
+      )}
     </ScrollView>
+  );
+}
+
+/** A site another person shared with this iPhone: published versions only, read only. */
+function SharedScreen({
+  w,
+  personal,
+  shared,
+  back,
+}: {
+  w: Workspace;
+  personal: string;
+  shared: SharedSite;
+  back: () => void;
+}) {
+  const { model, state } = useSite(w, shared.space.id, shared.site.id, options);
+  const name = useAddressNames(w, personal);
+  const by = state?.view.shown?.by ?? state?.view.target?.release?.by;
+  return (
+    <View style={s.page}>
+      <View style={s.top}>
+        <Pressable accessibilityRole="button" accessibilityLabel="All sites" onPress={back} hitSlop={8}>
+          <ChevronLeft size={24} color={p.ink} />
+        </Pressable>
+        <Text style={[s.head, { flex: 1 }]} numberOfLines={1}>
+          {state?.site?.title ?? shared.site.title}
+        </Text>
+        <Text style={s.badge}>Read only</Text>
+      </View>
+      <Text style={[s.muted, { paddingHorizontal: 18, paddingTop: 8 }]}>
+        Shared with you{by ? ` by ${name(by)}` : ''}
+        {shared.space.name ? ` in “${shared.space.name}”` : ''}
+        {shared.member ? '' : '. You are no longer in this space: later versions will not arrive.'}
+      </Text>
+      {!model || !state?.ready ? (
+        <Text style={[s.muted, { padding: 18 }]}>Opening the site…</Text>
+      ) : (
+        <Reader w={w} model={model} state={state} />
+      )}
+    </View>
   );
 }
 
@@ -155,7 +237,7 @@ function SiteScreen({
   back: () => void;
 }) {
   const { model, state } = useSite(w, space, site, options);
-  const [mode, setMode] = useState<'read' | 'edit'>('read');
+  const [mode, setMode] = useState<'read' | 'edit' | 'share'>('read');
   return (
     <View style={s.page}>
       <View style={s.top}>
@@ -182,6 +264,12 @@ function SiteScreen({
           press={() => setMode('edit')}
           icon={<Pencil size={14} color={mode === 'edit' ? 'white' : p.ink} />}
         />
+        <Btn
+          text="Share"
+          on={mode === 'share'}
+          press={() => setMode('share')}
+          icon={<Share2 size={14} color={mode === 'share' ? 'white' : p.ink} />}
+        />
       </View>
       {!model || !state?.ready ? (
         <Text style={[s.muted, { padding: 18 }]}>Opening the site…</Text>
@@ -189,10 +277,147 @@ function SiteScreen({
         <Text style={[s.muted, { padding: 18 }]}>This site is not on this device any more.</Text>
       ) : mode === 'read' ? (
         <Reader w={w} model={model} state={state} />
+      ) : mode === 'share' ? (
+        <ShareScreen w={w} space={space} site={state.site} />
       ) : (
         <Editor w={w} space={space} model={model} state={state} />
       )}
     </View>
+  );
+}
+
+// ---- share with a person ------------------------------------------------
+
+function ShareScreen({ w, space, site }: { w: Workspace; space: string; site: SiteInfo }) {
+  const { readers, spaces, task, share, remove, stop } = useSharing(w, space, site);
+  const name = useAddressNames(w, space);
+  const me = w.snapshot().address;
+  const [target, setTarget] = useState<string | null>(null);
+  const [address, setAddress] = useState('');
+  const [picked, setPicked] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const choices = [
+    ...(readers ?? []).filter((r) => r.members),
+    ...spaces
+      .filter((x) => !site.readers.includes(x.id))
+      .map((x) => ({ id: x.id, name: x.name ?? 'Group space', members: x.members })),
+  ];
+  const into = target ?? choices[0]?.id ?? '';
+  const peer = address.trim();
+  const working = task.phase === 'working';
+  if (picking)
+    return (
+      <ContactPicker
+        workspace={w}
+        title="Share with"
+        requireAddress
+        publish={false}
+        onCancel={() => setPicking(false)}
+        onPick={(e) => {
+          setPicking(false);
+          setAddress(e.address);
+          setPicked(e.displayName);
+        }}
+      />
+    );
+  const go = () =>
+    void share(
+      into ? { space: into, peer } : { name: `${site.title} readers`, peer },
+      picked ?? undefined,
+    )?.then(() => {
+      setAddress('');
+      setPicked(null);
+    });
+  return (
+    <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <Text style={s.head}>Share with a person</Text>
+      <Text style={s.muted}>
+        They see published versions only, never your drafts, and every later publish reaches them.
+        Keep their device nearby on the same Wi-Fi while you invite it.
+      </Text>
+      {!site.current ? (
+        <Text style={s.error}>Publish the site first.</Text>
+      ) : (
+        <View style={s.panel}>
+          <Text style={s.muted}>Reader space</Text>
+          <View style={s.row}>
+            {choices.map((c) => (
+              <Btn key={c.id} text={c.name} on={into === c.id} press={() => setTarget(c.id)} />
+            ))}
+            <Btn text="New reader space" on={!into} press={() => setTarget('')} />
+          </View>
+          <Text style={[s.muted, { marginTop: 6 }]}>Person’s device address</Text>
+          <TextInput
+            accessibilityLabel="Device address"
+            style={s.titleInput}
+            value={address}
+            placeholder="off1…"
+            autoCapitalize="none"
+            autoCorrect={false}
+            onChangeText={(v) => {
+              setAddress(v);
+              setPicked(null);
+            }}
+          />
+          {!!picked && <Text style={s.muted}>{picked}</Text>}
+          <View style={[s.row, { marginTop: 8 }]}>
+            <Btn
+              text="Choose from Contacts"
+              press={() => setPicking(true)}
+              icon={<Users size={14} color={p.ink} />}
+            />
+            <Btn
+              text={working ? 'Sharing…' : 'Share'}
+              disabled={working || !isAddress(peer)}
+              press={go}
+              icon={<Share2 size={14} color={p.ink} />}
+            />
+          </View>
+          {!!task.message && (
+            <Text style={task.phase === 'failed' ? s.error : s.muted}>{task.message}</Text>
+          )}
+        </View>
+      )}
+      <Text style={[s.head, { marginTop: 10 }]}>Shared with</Text>
+      {!readers ? (
+        <Text style={s.muted}>Loading…</Text>
+      ) : !readers.length ? (
+        <Text style={s.muted}>Nobody yet.</Text>
+      ) : (
+        readers.map((r) => (
+          <View key={r.id} style={s.panel}>
+            <View style={s.row}>
+              <Text style={[s.text, { flex: 1 }]}>{r.name}</Text>
+              <Btn text="Stop updating" disabled={working} press={() => void stop(r.id)} />
+            </View>
+            {!r.members ? (
+              <Text style={s.muted}>
+                Managed by the device that created this space. It updates the readers when Sites is
+                open there.
+              </Text>
+            ) : r.members.filter((m) => m !== me).length === 0 ? (
+              <Text style={s.muted}>No one else is in this space.</Text>
+            ) : (
+              r.members
+                .filter((m) => m !== me)
+                .map((m) => (
+                  <View key={m} style={s.row}>
+                    <Text style={[s.text, { flex: 1 }]} numberOfLines={1}>
+                      {name(m)}
+                    </Text>
+                    <Btn
+                      text="Remove"
+                      disabled={working}
+                      press={() => void remove(r.id, m, name(m))}
+                      icon={<UserMinus size={14} color={p.ink} />}
+                    />
+                  </View>
+                ))
+            )}
+          </View>
+        ))
+      )}
+    </ScrollView>
   );
 }
 
@@ -644,6 +869,16 @@ const s = StyleSheet.create({
     backgroundColor: 'white',
   },
   buttonOn: { backgroundColor: ACCENT, borderColor: ACCENT },
+  badge: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: ACCENT,
+    backgroundColor: '#eef1fb',
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    overflow: 'hidden',
+  },
   buttonText: { fontSize: 14, color: p.ink },
   h1: { fontSize: 24, lineHeight: 30, fontWeight: '700', marginTop: 6, marginBottom: 8 },
   h2: { fontSize: 19, lineHeight: 25, fontWeight: '700', marginTop: 12, marginBottom: 6 },

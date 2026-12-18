@@ -33,6 +33,7 @@ import {
   type Check,
   type DraftRelease,
 } from './store';
+import { syncReaders } from './share';
 import { arrange, type Placed } from './tree';
 import { resolveView, type ReaderView } from './view';
 
@@ -42,9 +43,16 @@ import { resolveView, type ReaderView } from './view';
 //
 // Images of the release readers should see are fetched automatically from a
 // nearby holder. Draft images are fetched the same way so previews work.
+//
+// A model over a reader space (a group space another person shared the site
+// into) is read only: it shows published releases, never writes, and asks
+// the space's members for images. In the personal space, this device's
+// holder records are withdrawn when its cache no longer has the bytes.
 
 export type SiteState = {
   ready: boolean;
+  /** A site someone shared with this device: published versions only, no drafts, no writes. */
+  readOnly: boolean;
   /** Null when the site record is not (or no longer) on this device. */
   site: SiteInfo | null;
   /** Live draft pages in reading order. */
@@ -68,6 +76,8 @@ export type ModelOptions = { timeoutMs?: number; autoFetch?: boolean };
 
 export class SiteModel {
   readonly tracker: AssetTracker;
+  /** True in a reader space: nothing is written, drafts and publishing are off. */
+  readonly readOnly: boolean;
   private info: SiteInfo | null = null;
   private pages = new Map<string, Page>();
   private releases = new Map<string, Manifest>();
@@ -88,9 +98,11 @@ export class SiteModel {
     private options: ModelOptions = {},
   ) {
     this.prefixes = sitePrefixes(site);
+    this.readOnly = space !== w.snapshot().space;
     this.tracker = new AssetTracker(w, space, {
       timeoutMs: options.timeoutMs,
       onSaved: (hash) => void this.claim(hash),
+      onMissing: (hash) => void this.withdraw([hash]),
     });
     this.state = this.build();
   }
@@ -107,10 +119,11 @@ export class SiteModel {
     const releases = [...this.releases.values()];
     const snapOk = (sha: string) => this.snapshots.has(sha);
     const view = resolveView(this.info?.current ?? null, releases, snapOk, this.tracker.isLocal);
-    const draft = this.info ? draftRelease(this.info, all) : null;
+    const draft = this.info && !this.readOnly ? draftRelease(this.info, all) : null;
     const s = this.w.snapshot();
     return {
       ready: this.ready,
+      readOnly: this.readOnly,
       site: this.info,
       tree: arrange(all.filter((p) => !p.trashed)),
       trashed: all.filter((p) => p.trashed).sort((a, b) => a.title.localeCompare(b.title)),
@@ -119,7 +132,7 @@ export class SiteModel {
       view,
       draft,
       dirty: !!this.info && !!draft && draftDiffers(this.info, draft, view.target?.release ?? null),
-      check: this.info
+      check: this.info && !this.readOnly
         ? checkDraft(this.info, all, [...s.devices, s.address])
         : { problems: [], warnings: [] },
       peers: this.tracker.peers(),
@@ -159,6 +172,7 @@ export class SiteModel {
     if (this.closed) return;
     this.ready = true;
     this.emit();
+    await this.withdraw();
     await this.pump();
   }
 
@@ -247,7 +261,7 @@ export class SiteModel {
     return this.tracker.status(hash, this.holdersOf(hash));
   }
   describe(hash: string, name?: (address: string) => string) {
-    return describe(this.availability(hash), name);
+    return describe(this.availability(hash), name, this.readOnly);
   }
   retry(hash: string) {
     return this.tracker.retry(hash, this.sizeOf(hash), this.holdersOf(hash));
@@ -258,6 +272,7 @@ export class SiteModel {
 
   /** Records this device as a holder once it has bytes the site uses. */
   private async claim(hash: string) {
+    if (this.readOnly) return;
     const self = this.w.snapshot().address;
     const used =
       !!this.info?.assets[hash] ||
@@ -270,6 +285,39 @@ export class SiteModel {
     } catch {
       /* The record is an optimisation; the bytes are already stored. */
     }
+  }
+
+  private checked = new Set<string>();
+  /**
+   * Withdraws this device's holder records for images whose bytes are no
+   * longer in its cache (cleared or evicted), checked with `files.has`
+   * without reading them. Each hash is checked once per open unless `hashes`
+   * names it. Peers then stop asking this device first.
+   */
+  async withdraw(hashes?: string[]) {
+    if (this.readOnly || !this.info) return [];
+    const self = this.w.snapshot().address;
+    const mine = Object.entries(this.info.holders)
+      .filter(([h, list]) => list.includes(self) && (hashes ? hashes.includes(h) : !this.checked.has(h)))
+      .map(([h]) => h);
+    const gone: string[] = [];
+    for (const hash of mine) {
+      this.checked.add(hash);
+      if (this.closed) break;
+      const here = await this.w.files.has(hash).catch(() => true);
+      if (here) continue;
+      try {
+        await recordHolder(this.w.data, this.space, this.site, hash, self, false);
+        gone.push(hash);
+      } catch {
+        /* Try again next time the site opens. */
+      }
+    }
+    if (gone.length) {
+      this.info = await readSite(this.w.data, this.space, this.site).catch(() => this.info);
+      this.emit();
+    }
+    return gone;
   }
 
   private pumping = false;
@@ -312,7 +360,11 @@ export class SiteModel {
 
   // ---- actions --------------------------------------------------------
 
+  private writable() {
+    if (this.readOnly) throw Error('This site was shared with you. Only its publisher can change it.');
+  }
   async addImage(image: { bytes: Uint8Array; name: string; mime: string }) {
+    this.writable();
     const ref = await addImageBytes(this.w, this.space, this.site, image);
     this.tracker.stored(ref.hash);
     await this.refresh(siteDoc(this.site));
@@ -320,16 +372,30 @@ export class SiteModel {
   }
   /** Adds an image chosen in Drive or Photos (`asset.selected`). */
   async addAsset(asset: Asset) {
+    this.writable();
     const ref = await addContractAsset(this.w.data, this.space, this.site, asset);
     await this.refresh(siteDoc(this.site));
     await this.tracker.ensure(ref.hash, ref.size, this.holdersOf(ref.hash), false);
     return ref;
   }
+  /**
+   * Publishes the draft, then moves the pointer in every reader space this
+   * site is shared into that this device is in (`syncReaders`). A failed
+   * re-share does not undo the publish; it is reported and retried the next
+   * time Sites opens or a publish arrives.
+   */
   async publish() {
+    this.writable();
     const m = await publish(this.w, this.space, this.site);
     this.releases.set(m.id, m);
     await this.loadSnapshots();
     await this.refresh(siteDoc(this.site));
+    if (this.info?.readers.length) {
+      const { failed } = await syncReaders(this.w, this.space, this.site).catch((e) => ({
+        failed: [{ error: (e as Error).message }],
+      }));
+      if (failed.length) this.w.report('Published, but could not update everyone you shared it with.');
+    }
     return m;
   }
   /** Rereads a page this screen just changed, without waiting for the change event. */

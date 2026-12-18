@@ -15,22 +15,31 @@ import {
   Pencil,
   RotateCcw,
   Send,
+  Share2,
   Trash2,
+  UserMinus,
+  Users,
 } from 'lucide-react';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { useWorkspace } from '@suite/ui';
 import { pickAsset } from '@suite/workspace/pick';
 import type { Asset } from '@suite/contracts';
+import ContactPicker from '../../contacts/web/ContactPicker';
 import type { Availability } from '../shared/assets';
 import {
   connection,
   deviceName,
+  useAddressNames,
   useAssetInbox,
   useBody,
   useImageSource,
+  useReaderSync,
+  useSharedSites,
+  useSharing,
   useSite,
   useSites,
 } from '../shared/hooks';
+import { isAddress, type SharedSite } from '../shared/share';
 import { imageMarkup, pageLinkMarkup } from '../shared/markup';
 import {
   ASSET_MAX,
@@ -40,6 +49,7 @@ import {
   mimeFromName,
   pageDoc,
   type Page,
+  type SiteInfo,
 } from '../shared/schema';
 import type { SiteModel, SiteState } from '../shared/site';
 import { addPage, movePage, renameSite, setHome, setPageMeta, trashPage } from '../shared/store';
@@ -82,8 +92,15 @@ export default function Sites({ workspace, onClose }: AppProps) {
 function Home({ w, space }: { w: Workspace; space: string }) {
   const ws = useWorkspace(w);
   const { sites, create } = useSites(w, space);
+  const { shared } = useSharedSites(w, space);
+  // Keeps reader spaces on the current release, including publishes from linked devices.
+  useReaderSync(w, space);
   const [chosen, setChosen] = useState<string | null>(null);
-  const current = sites?.find((s) => s.id === chosen) ?? sites?.[0] ?? null;
+  const key = (x: SharedSite) => x.space.id + '|' + x.site.id;
+  const sharedPick = shared?.find((x) => key(x) === chosen) ?? null;
+  const current = sharedPick ? null : (sites?.find((s) => s.id === chosen) ?? sites?.[0] ?? null);
+  const fallback = !current && !sharedPick ? (shared?.[0] ?? null) : null;
+  const reading = sharedPick ?? fallback;
   const conn = connection(ws);
   const make = async (sample: boolean) => {
     const id = await create(
@@ -91,21 +108,36 @@ function Home({ w, space }: { w: Workspace; space: string }) {
     );
     if (id) setChosen(id);
   };
+  const any = (sites?.length ?? 0) + (shared?.length ?? 0) > 0;
   return (
     <div className="sites">
       <div className="sites-head">
         <h1>Sites</h1>
-        {sites && sites.length > 0 && (
+        {any && (
           <select
             aria-label="Site"
-            value={current?.id ?? ''}
+            value={reading ? key(reading) : (current?.id ?? '')}
             onChange={(e) => setChosen(e.target.value)}
           >
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
+            {!!sites?.length && (
+              <optgroup label="My sites">
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {!!shared?.length && (
+              <optgroup label="Shared with me (read only)">
+                {shared.map((x) => (
+                  <option key={key(x)} value={key(x)}>
+                    {x.site.title}
+                    {x.space.name ? ` · ${x.space.name}` : ''}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         )}
         <button onClick={() => void make(false)}>
@@ -117,18 +149,63 @@ function Home({ w, space }: { w: Workspace; space: string }) {
         <small role="status" className={conn.live ? 'sites-live' : ''}>
           {conn.label}
         </small>
+        <small className="sites-me">
+          Your address <code title={ws.address}>{ws.address.slice(0, 12)}…</code>
+          <button
+            className="sites-link"
+            onClick={() => void navigator.clipboard?.writeText(ws.address).catch(() => {})}
+            title="Give this to someone who wants to share a site with you"
+          >
+            Copy
+          </button>
+        </small>
       </div>
       {!sites ? (
         <p className="sites-muted">Opening sites…</p>
+      ) : reading ? (
+        <SharedView key={key(reading)} w={w} personal={space} shared={reading} />
       ) : !current ? (
         <div className="sites-none">
           <Globe size={42} strokeWidth={1.4} />
           <p>Create a site, or start from the sample wiki with linked pages and an image.</p>
+          <p className="sites-muted">
+            Sites other people share with this device appear here under “Shared with me”.
+          </p>
         </div>
       ) : (
         <SiteView key={current.id} w={w} space={space} site={current.id} />
       )}
     </div>
+  );
+}
+
+/** A site another person shared with this device: published versions only, read only. */
+function SharedView({ w, personal, shared }: { w: Workspace; personal: string; shared: SharedSite }) {
+  const { model, state } = useSite(w, shared.space.id, shared.site.id, options);
+  const name = useAddressNames(w, personal);
+  if (!model || !state?.ready) return <p className="sites-muted">Opening the site…</p>;
+  const shown = state.view.shown;
+  const by = shown?.by ?? state.view.target?.release?.by;
+  return (
+    <>
+      <div className="sites-bar">
+        <h2 className="sites-title" aria-label="Site title">
+          {state.site?.title ?? shared.site.title}
+        </h2>
+        <span className="sites-badge">Read only</span>
+        <span className="sites-muted" role="status">
+          Shared with you{by ? ` by ${name(by)}` : ''}
+          {shared.space.name ? ` in “${shared.space.name}”` : ''}
+        </span>
+      </div>
+      {!shared.member && (
+        <div className="sites-banner" role="status">
+          You are no longer in this reader space. Showing the last version you received; later
+          versions will not arrive.
+        </div>
+      )}
+      <Reader w={w} model={model} state={state} />
+    </>
   );
 }
 
@@ -140,6 +217,7 @@ function SiteView({ w, space, site }: { w: Workspace; space: string; site: strin
   const [title, setTitle] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   if (!model || !state?.ready) return <p className="sites-muted">Opening the site…</p>;
   if (!state.site) return <p className="sites-muted">This site is not on this device any more.</p>;
   const info = state.site;
@@ -150,7 +228,8 @@ function SiteView({ w, space, site }: { w: Workspace; space: string; site: strin
     try {
       const m = await model.publish();
       setNotice(
-        `Published version ${m.number}. Readers on linked devices keep it after this device goes away.`,
+        `Published version ${m.number}. Readers on linked devices keep it after this device goes away.` +
+          (info.readers.length ? ' People you shared it with get it too.' : ''),
       );
     } catch (e) {
       setNotice((e as Error).message);
@@ -206,7 +285,23 @@ function SiteView({ w, space, site }: { w: Workspace; space: string; site: strin
         >
           {busy ? <LoaderCircle size={15} className="sites-spin" /> : <Send size={15} />} Publish
         </button>
+        <button
+          aria-pressed={sharing}
+          aria-expanded={sharing}
+          className={sharing ? 'active' : ''}
+          onClick={() => setSharing((x) => !x)}
+          title={
+            info.current
+              ? 'Share published versions with another person'
+              : 'Publish first: people you share with see published versions only'
+          }
+        >
+          <Share2 size={15} /> Share{info.readers.length ? ` (${info.readers.length})` : ''}
+        </button>
       </div>
+      {sharing && (
+        <SharePanel w={w} space={space} site={info} onClose={() => setSharing(false)} />
+      )}
       {notice && (
         <div className="sites-banner" role="status">
           {notice}
@@ -235,6 +330,189 @@ function SiteView({ w, space, site }: { w: Workspace; space: string; site: strin
         <Reader w={w} model={model} state={state} />
       )}
     </>
+  );
+}
+
+// ---- share with a person --------------------------------------------------
+
+const NEW = '';
+
+function SharePanel({
+  w,
+  space,
+  site,
+  onClose,
+}: {
+  w: Workspace;
+  space: string;
+  site: SiteInfo;
+  onClose: () => void;
+}) {
+  const { readers, spaces, task, share, remove, stop } = useSharing(w, space, site);
+  const name = useAddressNames(w, space);
+  const me = w.snapshot().address;
+  const [target, setTarget] = useState<string | null>(null);
+  const [label, setLabel] = useState(`${site.title} readers`);
+  const [address, setAddress] = useState('');
+  const [picked, setPicked] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  // Spaces this device is in: this site's reader spaces first, then other groups.
+  const choices = [
+    ...(readers ?? []).filter((r) => r.members),
+    ...spaces
+      .filter((x) => !site.readers.includes(x.id))
+      .map((x) => ({ id: x.id, name: x.name ?? 'Group space', members: x.members })),
+  ];
+  const into = target ?? choices[0]?.id ?? NEW;
+  const peer = address.trim();
+  const working = task.phase === 'working';
+  const go = () =>
+    void share(
+      into === NEW ? { name: label, peer } : { space: into, peer },
+      picked && peer === address.trim() ? picked : undefined,
+    )?.then(() => {
+      setAddress('');
+      setPicked(null);
+    });
+  return (
+    <section className="sites-share" aria-label="Share with a person">
+      <div className="sites-row">
+        <Users size={16} />
+        <strong>Share “{site.title}” with a person</strong>
+        <button className="sites-close" onClick={onClose} aria-label="Close sharing">
+          ×
+        </button>
+      </div>
+      <p className="sites-muted">
+        They see published versions only, never your drafts. Every later publish reaches them
+        automatically. Their device must be nearby (same Wi-Fi, or linked browser tabs) while you
+        invite it.
+      </p>
+      {!site.current ? (
+        <p className="sites-error">Publish the site first.</p>
+      ) : (
+        <>
+          <div className="sites-share-form">
+            <label>
+              Reader space
+              <select value={into} onChange={(e) => setTarget(e.target.value)}>
+                {choices.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({(c.members?.length ?? 1) - 1} other
+                    {(c.members?.length ?? 1) === 2 ? '' : 's'})
+                  </option>
+                ))}
+                <option value={NEW}>New reader space…</option>
+              </select>
+            </label>
+            {into === NEW && (
+              <label>
+                Name
+                <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={100} />
+              </label>
+            )}
+            <label>
+              Person’s device address
+              <input
+                value={address}
+                placeholder="off1…"
+                spellCheck={false}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  setPicked(null);
+                }}
+              />
+            </label>
+            <div className="sites-row">
+              <button onClick={() => setPicking(true)}>
+                <Users size={14} /> Choose from Contacts
+              </button>
+              <button
+                className="primary"
+                disabled={working || !isAddress(peer)}
+                onClick={go}
+                title={
+                  peer && !isAddress(peer) ? 'Device addresses start with off1' : undefined
+                }
+              >
+                {working ? <LoaderCircle size={14} className="sites-spin" /> : <Share2 size={14} />}{' '}
+                Share{picked ? ` with ${picked}` : ''}
+              </button>
+            </div>
+          </div>
+          {task.message && (
+            <p className={task.phase === 'failed' ? 'sites-error' : 'sites-muted'} role="status">
+              {task.message}
+            </p>
+          )}
+        </>
+      )}
+      <div className="sites-readers">
+        <strong>Shared with</strong>
+        {!readers ? (
+          <p className="sites-muted">Loading…</p>
+        ) : !readers.length ? (
+          <p className="sites-muted">Nobody yet.</p>
+        ) : (
+          readers.map((r) => (
+            <div key={r.id} className="sites-reader-space">
+              <div className="sites-row">
+                <span>{r.name}</span>
+                <button
+                  className="sites-link"
+                  disabled={working}
+                  onClick={() => void stop(r.id)}
+                  title="Later publishes will not be shared into this space"
+                >
+                  Stop updating
+                </button>
+              </div>
+              {!r.members ? (
+                <p className="sites-muted">
+                  Managed by the device that created this space. It updates the readers when it is
+                  open.
+                </p>
+              ) : r.members.filter((m) => m !== me).length === 0 ? (
+                <p className="sites-muted">No one else is in this space.</p>
+              ) : (
+                <ul>
+                  {r.members
+                    .filter((m) => m !== me)
+                    .map((m) => (
+                      <li key={m}>
+                        <span title={m}>{name(m)}</span>
+                        <button
+                          disabled={working}
+                          onClick={() => void remove(r.id, m, name(m))}
+                          aria-label={`Remove ${name(m)}`}
+                        >
+                          <UserMinus size={14} /> Remove
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+      {picking && (
+        <div className="sites-modal" role="dialog" aria-label="Choose a person">
+          <ContactPicker
+            workspace={w}
+            title="Share with"
+            requireAddress
+            publish={false}
+            onCancel={() => setPicking(false)}
+            onPick={(e) => {
+              setPicking(false);
+              setAddress(e.address);
+              setPicked(e.displayName);
+            }}
+          />
+        </div>
+      )}
+    </section>
   );
 }
 
