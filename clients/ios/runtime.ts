@@ -32,6 +32,19 @@ export async function openPhone(profile = 'default') {
     storage: phoneStorage(data),
     address,
     data,
+    groups: {
+      create: async (name) => (await sdk.meshCreateGroup(name)).groupId,
+      invite: (space, peer) => sdk.meshInviteToGroup(space, peer),
+      remove: (space, peer) => sdk.meshRemoveFromGroup(space, peer),
+      async info(space) {
+        const g = await sdk.meshGetGroupInfo(space);
+        return g && { id: g.groupId, name: g.groupName || null, members: g.memberIds };
+      },
+      list: () => sdk.meshListGroups(),
+      connect: async (peer) => {
+        await sdk.establishSecureSession(peer);
+      },
+    },
     personalSpaceId: () => sdk.personalSpaceId(),
     listLinkedDevices: () => sdk.listLinkedDevices(),
     createPersonalSpace: () => sdk.createPersonalSpace(),

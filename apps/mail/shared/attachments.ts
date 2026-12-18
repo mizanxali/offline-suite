@@ -1,12 +1,16 @@
 import type { Asset, Integration } from '@suite/contracts';
-import { listDocsByPrefix, type Documents, type EngineEvent, type Workspace } from '@suite/workspace';
+import type { Documents, EngineEvent, Workspace } from '@suite/workspace';
+import { listDriveAssets } from '../../drive/shared/export';
+import { listPhotoAssets } from '../../photos/shared/export';
 import { encodeText, matches } from './bytes';
-import { cleanFileName, parseAttachment, validHash, type Attachment } from './schema';
+import { MAX_INLINE_BYTES, cleanFileName, validHash, type Attachment } from './schema';
 
 // Attachment bytes. A draft or letter stores only a reference (hash, size,
 // name, MIME type) and the devices that hold the bytes. This device fetches
-// missing bytes from a linked holder through `workspace.files` and checks
-// length and SHA-256 again before showing or sending them.
+// missing bytes through `workspace.files` and checks length and SHA-256 again
+// before showing or sending them: from a linked holder, or from another
+// person's device that shared them with this one (a received letter's
+// sender, see `inlineHashes`).
 
 export const GROUP_LIMIT = 1024 * 1024;
 
@@ -33,7 +37,7 @@ export function explain(reason: string) {
     case 'no_holder':
       return 'No device has these bytes. The copy that arrived did not match, so ask the sender to send it again.';
     case 'not_linked':
-      return 'Only on a device that is not linked to this workspace.';
+      return 'Only on a device that is not linked to this workspace. The sender’s device can share it when it is in reach.';
     case 'away':
       return 'Only on a device that is not connected right now.';
     case 'request_failed':
@@ -55,8 +59,10 @@ export function availability(
   if (pending) return { state: 'transferring', holder: pending.holder, waiting: !net.nearby.includes(pending.holder) };
   const others = holders.filter((h) => h !== net.address);
   const linked = others.filter((h) => net.devices.includes(h));
-  const near = linked.filter((h) => net.nearby.includes(h));
-  if (failure) return { state: 'unavailable', reason: explain(failure), holders: linked };
+  // Another person's device, such as a letter's sender, serves only what it shared with this one.
+  const shared = others.filter((h) => !net.devices.includes(h));
+  const near = [...linked, ...shared].filter((h) => net.nearby.includes(h));
+  if (failure) return { state: 'unavailable', reason: explain(failure), holders: linked.length ? linked : shared };
   if (near.length) return { state: 'peer', holder: near[0] };
   if (!others.length) return { state: 'unavailable', reason: explain('no_holder'), holders: [] };
   if (!linked.length) return { state: 'unavailable', reason: explain('not_linked'), holders: [] };
@@ -203,12 +209,14 @@ export class AttachmentBytes {
     if (existing) return new Promise<void>((resolve, reject) => existing.waiters.push({ resolve, reject }));
     const net = this.w.snapshot();
     const linked = holders.filter((h) => h !== net.address && net.devices.includes(h));
-    const holder = linked.find((h) => net.nearby.includes(h)) ?? linked[0];
+    const shared = holders.filter((h) => h !== net.address && !net.devices.includes(h));
+    const near = (h: string) => net.nearby.includes(h);
+    // Linked devices first; another person's device only for what it shared with this one.
+    const holder = linked.find(near) ?? shared.find(near) ?? linked[0] ?? shared[0];
     if (!holder) {
-      const reason = holders.some((h) => h !== net.address) ? 'not_linked' : 'no_holder';
-      this.failures.set(ref.hash, reason);
+      this.failures.set(ref.hash, 'no_holder');
       this.changed();
-      return Promise.reject(new Error(explain(reason)));
+      return Promise.reject(new Error(explain('no_holder')));
     }
     const wait = this.options.timeoutMs ?? (ref.size > GROUP_LIMIT ? 60_000 : 20_000);
     return new Promise<void>((resolve, reject) => {
@@ -219,7 +227,10 @@ export class AttachmentBytes {
       });
       this.failures.delete(ref.hash);
       this.changed();
-      this.w.files.request(holder, ref.hash, ref.size).catch(() => this.fail(ref.hash, 'request_failed'));
+      const fetch = net.devices.includes(holder)
+        ? this.w.files.request(holder, ref.hash, ref.size)
+        : this.w.files.requestShared(holder, ref.hash, ref.size);
+      fetch.catch(() => this.fail(ref.hash, 'request_failed'));
     });
   }
 
@@ -240,6 +251,26 @@ export class AttachmentBytes {
     if (!this.local.has(ref.hash)) this.markLocal(ref.hash);
     return bytes;
   }
+}
+
+// ---- Sending ------------------------------------------------------------------
+
+/**
+ * The attachments that travel inside the letter's encrypted message: in
+ * order, while they fit in `MAX_INLINE_BYTES` together. The others travel by
+ * reference. The sending device grants each recipient's address those hashes
+ * (`workspace.files.share`), and the recipient fetches them from it over a
+ * direct session (`requestShared`), up to the file service's 8 MiB per file.
+ */
+export function inlineHashes(attachments: Attachment[]) {
+  const inline = new Set<string>();
+  let total = 0;
+  for (const a of attachments)
+    if (total + a.size <= MAX_INLINE_BYTES) {
+      inline.add(a.hash);
+      total += a.size;
+    }
+  return inline;
 }
 
 // ---- Sources -------------------------------------------------------------------
@@ -272,62 +303,21 @@ export function exampleFile() {
   return { name: 'Example itinerary.txt', mime: 'text/plain', bytes: encodeText(body) };
 }
 
-type Json = Record<string, unknown>;
-const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
-
-/** Holder keys `<hash><sep><address>` to the addresses for one hash. */
-function holdersFor(map: unknown, hash: string, sep: string) {
-  return Object.keys(obj(map))
-    .filter((k) => k.startsWith(hash + sep))
-    .map((k) => k.slice(hash.length + sep.length))
-    .filter(Boolean);
-}
-function pickHolder(holders: string[], net: Net) {
-  if (holders.includes(net.address)) return net.address;
-  const linked = holders.filter((h) => net.devices.includes(h));
-  return linked.find((h) => net.nearby.includes(h)) ?? linked[0] ?? holders[0] ?? '';
-}
-
 export type Source = { asset: Asset; app: 'drive' | 'photos'; holders: string[] };
 
 /**
- * Files Mail can attach, read without writing from Drive's and Photos'
- * documents (their published version 1 layouts). A derived view: nothing is
- * stored, and an entry Mail cannot read is skipped.
+ * Files Mail can attach, through Drive's and Photos' read-only exports
+ * (`apps/drive/shared/export.ts`, `apps/photos/shared/export.ts`). A derived
+ * view: nothing is stored or written. The holder is this device when it
+ * recorded holding the bytes; Mail checks the cache before sending.
  */
 export async function attachableFiles(data: Documents, space: string, net: Net): Promise<Source[]> {
-  const out: Source[] = [];
-  for (const doc of await listDocsByPrefix(data, space, 'drive.entry.')) {
-    try {
-      const root = obj(await data.docJson(space, doc));
-      const meta = obj(root.meta);
-      if (meta.kind !== 'file' || meta.trashed === true) continue;
-      const files = obj(root.rev_file);
-      const at = obj(root.rev_at);
-      const head = typeof meta.head === 'string' && files[meta.head] ? meta.head : Object.keys(files).sort((a, b) => Number(at[b] ?? 0) - Number(at[a] ?? 0))[0];
-      const ref = head ? parseAttachment(files[head]) : null;
-      if (!ref) continue;
-      const by = obj(root.rev_by)[head];
-      const holders = [...new Set([...holdersFor(root.holders, ref.hash, '@'), ...(typeof by === 'string' && by ? [by] : [])])].sort();
-      const name = cleanFileName(typeof meta.name === 'string' ? meta.name : ref.name);
-      out.push({ app: 'drive', holders, asset: { ...ref, name, holder: pickHolder(holders, net) } });
-    } catch {
-      /* Skip an entry Mail cannot read. */
-    }
-  }
-  for (const doc of await listDocsByPrefix(data, space, 'photos.photo.')) {
-    try {
-      const root = obj(await data.docJson(space, doc));
-      const meta = obj(root.meta);
-      if (meta.trashed === true) continue;
-      const ref = parseAttachment(obj(root.files).original);
-      if (!ref) continue;
-      const holders = holdersFor(root.holders, ref.hash, ':').sort();
-      const name = cleanFileName(typeof meta.name === 'string' && meta.name ? meta.name : ref.name);
-      out.push({ app: 'photos', holders, asset: { ...ref, name, holder: pickHolder(holders, net) } });
-    } catch {
-      /* Skip a photo Mail cannot read. */
-    }
-  }
-  return out;
+  const [drive, photos] = await Promise.all([
+    listDriveAssets(data, space, net).catch(() => []),
+    listPhotoAssets(data, space, net).catch(() => []),
+  ]);
+  return [
+    ...drive.map((d): Source => ({ app: 'drive', holders: d.holders, asset: { ...d.asset, name: cleanFileName(d.asset.name) } })),
+    ...photos.map((p): Source => ({ app: 'photos', holders: p.holders, asset: { ...p.asset, name: cleanFileName(p.asset.name) } })),
+  ];
 }

@@ -7,7 +7,8 @@
 //
 // Not covered: real carriers (Bonjour, WebRTC, BroadcastChannel), wall-clock
 // latency, the Python and React Native bindings and platform storage. Asset
-// bytes live in memory per replica and survive `restart`.
+// bytes live in memory per replica and survive `restart`. Group spaces use the
+// engine's own MLS groups, as the browser worker does.
 import {
   closeSync,
   existsSync,
@@ -64,9 +65,17 @@ export interface Replicas {
   /**
    * Wait until every online replica holds the same documents with identical
    * `docJson` in `space`, optionally only names starting with `prefix`.
+   * Documents compare canonically: object keys in any order are equal.
+   * `among` limits the comparison to some replicas, such as one person's
+   * devices when each person has their own space.
    * Never flushes: unflushed edits do not replicate, so a missing flush times out.
    */
-  converge(options?: { prefix?: string; space?: string; timeoutMs?: number }): Promise<void>;
+  converge(options?: {
+    prefix?: string;
+    space?: string;
+    timeoutMs?: number;
+    among?: (number | Workspace)[];
+  }): Promise<void>;
   /** Let the engines run for `ms` (default 200), for asserting that nothing arrives. */
   settle(ms?: number): Promise<void>;
   /** Poll until `check` is true while the engines run. */
@@ -110,6 +119,11 @@ interface Engine {
   linkDeviceWithCode(code: string): string;
   unlinkDevice(address: string): void;
   sendMessage(to: string, content: string, ephemeral: boolean): string;
+  establishSecureSession(peer: string): string;
+  createGroup(name: string): string;
+  inviteToGroup(group: string, member: string): void;
+  removeFromGroup(group: string, member: string): void;
+  groupInfo(group: string): string | undefined;
   dataCreateDoc(s: string, d: string): void;
   dataDeleteDoc(s: string, d: string): void;
   dataRemoveDoc(s: string, d: string): void;
@@ -208,6 +222,19 @@ function valueJson(value: unknown) {
       return Array.from(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
     return v;
   });
+}
+/**
+ * JSON with object keys sorted at every depth. Two replicas can hold the same
+ * document with its collections or map keys in a different order (a removed
+ * document revived by a concurrent edit does this), and that is still the
+ * same document. Array order is kept: list order is content.
+ */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Record<string, unknown>)[k]]))
+      : v,
+  );
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const trapped = (e: unknown) => e instanceof WebAssembly.RuntimeError;
@@ -318,11 +345,32 @@ class Replica {
       write: async (key, b) => {
         this.assets.set(key, Uint8Array.from(b));
       },
+      has: async (key) => this.assets.has(key),
+      remove: async (key) => {
+        this.assets.delete(key);
+      },
+    };
+    const info = (raw: string | undefined) => {
+      if (raw === undefined) return null;
+      const g = JSON.parse(raw) as { group_id: string; name?: string | null; members: string[] };
+      return { id: g.group_id, name: g.name ?? null, members: g.members };
     };
     return {
       address: this.address,
       data: this.documents(),
       storage,
+      groups: {
+        create: async (name) =>
+          this.run((e) => (JSON.parse(e.createGroup(name)) as { group_id: string }).group_id),
+        invite: async (g, peer) => this.run((e) => e.inviteToGroup(g, peer)),
+        remove: async (g, peer) => this.run((e) => e.removeFromGroup(g, peer)),
+        info: async (g) => this.run((e) => info(e.groupInfo(g))),
+        // The web engine has no group listing: the workspace checks every data space.
+        list: async () => [],
+        connect: async (peer) => {
+          this.run((e) => e.establishSecureSession(peer));
+        },
+      },
       personalSpaceId: async () => this.run((e) => e.personalSpaceId() ?? null),
       listLinkedDevices: async () => this.run((e) => JSON.parse(e.listLinkedDevices()) as string[]),
       createPersonalSpace: async () => this.run((e) => e.createPersonalSpace()),
@@ -527,7 +575,7 @@ class Network implements Replicas {
     const data = r.workspace.data;
     const names = (await data.listDocs(space)).filter((n) => n.startsWith(prefix)).sort();
     const docs: Record<string, string> = {};
-    for (const n of names) docs[n] = JSON.stringify(await data.docJson(space, n));
+    for (const n of names) docs[n] = canonicalJson(await data.docJson(space, n));
     return docs;
   }
 
@@ -535,9 +583,16 @@ class Network implements Replicas {
     prefix = '',
     space = this.space ?? undefined,
     timeoutMs,
-  }: { prefix?: string; space?: string; timeoutMs?: number } = {}) {
+    among,
+  }: {
+    prefix?: string;
+    space?: string;
+    timeoutMs?: number;
+    among?: (number | Workspace)[];
+  } = {}) {
     if (!space) throw Error('No space to compare. Pass one or create replicas with link: true');
-    const live = this.list.filter((r) => r.running && r.online);
+    const chosen = among ? among.map((r) => this.pick(r)) : this.list;
+    const live = chosen.filter((r) => r.running && r.online);
     let diff = '';
     try {
       await this.waitFor(

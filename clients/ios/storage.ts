@@ -10,6 +10,10 @@ export function phoneStorage(data: DataStore): Storage {
       await FS.mkdir(base, { NSURLIsExcludedFromBackupKey: true });
       await FS.writeFile(base + key, fromByteArray(bytes), 'base64');
     },
+    has: (key) => FS.exists(base + key),
+    async remove(key) {
+      if (await FS.exists(base + key)) await FS.unlink(base + key);
+    },
     async read(key) {
       return (await FS.exists(base + key))
         ? toByteArray(await FS.readFile(base + key, 'base64'))

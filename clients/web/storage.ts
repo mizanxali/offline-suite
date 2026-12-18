@@ -19,6 +19,22 @@ export function browserStorage(data: DataStore, address: string): Storage {
         throw e;
       }
     },
+    async has(key) {
+      try {
+        await (await dir()).getFileHandle(key);
+        return true;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'NotFoundError') return false;
+        throw e;
+      }
+    },
+    async remove(key) {
+      try {
+        await (await dir()).removeEntry(key);
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === 'NotFoundError')) throw e;
+      }
+    },
     async read(key) {
       try {
         const file = await (await dir()).getFileHandle(key);

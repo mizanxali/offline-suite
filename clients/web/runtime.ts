@@ -16,6 +16,20 @@ export async function openBrowser(profile = 'default') {
     storage: browserStorage(node.data, node.address),
     address: node.address,
     data: node.data,
+    groups: {
+      create: async (name) => (await node.createGroup(name)).group_id,
+      invite: (space, peer) => node.inviteToGroup(space, peer),
+      remove: (space, peer) => node.removeFromGroup(space, peer),
+      async info(space) {
+        const g = await node.groupInfo(space);
+        return g && { id: g.group_id, name: g.name ?? null, members: g.members };
+      },
+      // The web binding has no group listing: the workspace checks every data space.
+      list: async () => [],
+      connect: async (peer) => {
+        await node.establishSecureSession(peer);
+      },
+    },
     personalSpaceId: () => node.personalSpaceId(),
     listLinkedDevices: () => node.listLinkedDevices(),
     createPersonalSpace: () => node.createPersonalSpace(),

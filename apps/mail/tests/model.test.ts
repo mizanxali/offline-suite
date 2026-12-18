@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { createTestWorkspace } from '@suite/workspace/testing';
 import { listDocsByPrefix } from '@suite/workspace';
 import type { Integration } from '@suite/contracts';
-import { availability, attachableFiles, describe as describeAvailability, fromSelected, importBytes, exampleFile, AttachmentBytes } from '../shared/attachments';
+import { availability, attachableFiles, inlineHashes, describe as describeAvailability, fromSelected, importBytes, exampleFile, AttachmentBytes } from '../shared/attachments';
 import { formatSize, sha256, sha256Sync, toBase64 } from '../shared/bytes';
 import { EXAMPLE_CONTACTS, correspondents, detail, fromContact, fromTyped, pickerList } from '../shared/people';
 import { letterWire, receiptWire } from '../shared/postman';
@@ -15,6 +15,7 @@ import {
   C,
   MAX_BODY_BYTES,
   MAX_INLINE_BYTES,
+  MAX_SHARED_BYTES,
   deliveryState,
   draftDoc,
   parseLetter,
@@ -88,6 +89,16 @@ test('wire format: accepts Mail version 1 only and validates every field', () =>
   const big = new Uint8Array(MAX_INLINE_BYTES / 2 + 1);
   const half = { ...good, size: big.length, data: toBase64(big) };
   assert.equal(parseWire(letterWire(wire({ attachments: [half, { ...half, hash: hash('y') }] }))), null, 'inline total is capped');
+  // Without data an attachment travels by reference, up to the file service's 8 MiB.
+  const { data: _data, ...byRef } = half;
+  const shared = parseWire(letterWire(wire({ attachments: [half, { ...byRef, hash: hash('y'), size: MAX_SHARED_BYTES }] })));
+  assert.equal(shared?.type === 'letter' && shared.letter.attachments[1].data, undefined);
+  assert.equal(parseWire(letterWire(wire({ attachments: [{ ...byRef, size: MAX_SHARED_BYTES + 1 }] }))), null);
+  assert.deepEqual(
+    [...inlineHashes([{ ...byRef, hash: hash('a'), size: 100_000 }, { ...byRef, hash: hash('b'), size: 100_000 }, { ...byRef, hash: hash('c'), size: 60_000 }])],
+    [hash('a'), hash('c')],
+    'inline while the total fits, the rest by reference',
+  );
   // Display names are cleaned.
   const named = parseWire(letterWire(wire({ fromName: '  Al\u0000ice \n ' })));
   assert.equal(named?.type === 'letter' && named.letter.fromName, 'Al ice');
@@ -183,7 +194,11 @@ test('send: problems are explained, then the draft becomes an immutable letter w
     await assert.rejects(sendDraft(w.data, space, A, 'Alice', d, () => false), /onto this device/);
     await addAttachment(w.data, space, doc, { ...asset, hash: hash('big'), size: MAX_INLINE_BYTES + 1, name: 'big.bin' });
     d = (await readDraft(w.data, space, doc))!;
-    assert.ok(sendProblems(d, () => true).some((p) => /Attachments total 160 KB/.test(p)));
+    assert.deepEqual(sendProblems(d, () => true), [], 'over the inline limit travels by reference');
+    await addAttachment(w.data, space, doc, { ...asset, hash: hash('huge'), size: MAX_SHARED_BYTES + 1, name: 'huge.bin' });
+    d = (await readDraft(w.data, space, doc))!;
+    assert.ok(sendProblems(d, () => true).some((p) => /“huge\.bin” is over 8\.0 MB/.test(p)));
+    await w.data.mapDelete(space, doc, C.att, hash('huge'));
     await w.data.mapDelete(space, doc, C.att, hash('big'));
     await w.data.flush(space, doc);
     d = (await readDraft(w.data, space, doc))!;

@@ -30,7 +30,15 @@ LINKING = {
     "createPersonalSpace": "create_personal_space", "issue": "create_device_link_code",
     "join": "link_device_with_code", "unlink": "unlink_device",
 }
+GROUPS = {
+    "createGroup": "create_group", "inviteToGroup": "invite_to_group",
+    "removeFromGroup": "remove_from_group", "groupInfo": "get_group_info",
+    "listGroups": "list_groups", "connect": "establish_secure_session",
+}
 MAX_BYTES = 8 * 1024 * 1024
+ASSET = re.compile(r"[a-zA-Z0-9-]{1,128}-[0-9a-f]{64}")
+GROUP = re.compile(r"group:[a-zA-Z0-9-]{1,100}")
+PEER = re.compile(r"off1[0-9a-z]{8,100}")
 
 
 def decode(value):
@@ -108,9 +116,16 @@ class Engine:
 
     def asset(self, name, args):
         filename = args[0]
-        if not re.fullmatch(r"[a-zA-Z0-9-]{1,128}-[0-9a-f]{64}", filename):
+        if not isinstance(filename, str) or not ASSET.fullmatch(filename):
             raise ValueError("Bad asset key")
         path = self.assets / filename
+        if name == "has":
+            # Existence only, never the bytes: a reader still verifies on read.
+            return path.is_file() and not path.is_symlink()
+        if name == "remove":
+            with contextlib.suppress(FileNotFoundError):
+                path.unlink()
+            return None
         if name == "read":
             if not path.exists():
                 return None
@@ -134,8 +149,10 @@ class Engine:
             return await self.discover()
         if name == "bluetooth":
             return await self.set_bluetooth(args[0])
-        if name in ("read", "write"):
+        if name in ("read", "write", "has", "remove"):
             return self.asset(name, args)
+        if name in GROUPS:
+            return self.group(name, args)
         if name == "send":
             peer, text, ephemeral = args
             return self.protocol.send_message_rich(peer, text, SendMessageOptions(ephemeral=ephemeral))
@@ -149,6 +166,32 @@ class Engine:
         if name in ("mapGet", "docJson") and result is not None:
             return json.loads(result)
         return result
+
+    def group(self, name, args):
+        if name == "createGroup":
+            label = args[0]
+            if not isinstance(label, str) or not 0 < len(label.strip()) <= 100:
+                raise ValueError("Bad name")
+            return self.protocol.create_group(label).group_id
+        if name == "listGroups":
+            return [g for g in self.protocol.list_groups() if GROUP.fullmatch(g)]
+        if name == "connect":
+            if not isinstance(args[0], str) or not PEER.fullmatch(args[0]):
+                raise ValueError("Bad peer")
+            self.protocol.establish_secure_session(args[0])
+            return None
+        space = args[0]
+        if not isinstance(space, str) or not GROUP.fullmatch(space):
+            raise ValueError("Bad group")
+        if name == "groupInfo":
+            info = self.protocol.get_group_info(space)
+            if info is None or info.is_session:
+                return None
+            return dict(id=info.group_id, name=info.name, members=list(info.members))
+        peer = args[1]
+        if not isinstance(peer, str) or not PEER.fullmatch(peer):
+            raise ValueError("Bad peer")
+        return getattr(self.protocol, GROUPS[name])(space, peer)
 
     async def close(self):
         if hasattr(self, "data"):

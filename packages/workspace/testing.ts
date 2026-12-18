@@ -139,7 +139,20 @@ export async function createTestWorkspace() {
       write: async (key, b) => {
         files.set(key, b.slice());
       },
+      has: async (key) => files.has(key),
+      remove: async (key) => {
+        files.delete(key);
+      },
       provide: unsupported,
+    },
+    // No peers: a group needs a real SDK node (`createReplicas`).
+    groups: {
+      create: unsupported,
+      invite: unsupported,
+      remove: unsupported,
+      info: async () => null,
+      list: async () => [],
+      connect: unsupported,
     },
     address: 'test-device',
     data,

@@ -53,6 +53,16 @@ export async function openMac() {
         const value = await call<string | null>('read', key);
         return value ? toByteArray(value) : null;
       },
+      has: (key) => call('has', key),
+      remove: (key) => call('remove', key),
+    },
+    groups: {
+      create: (name) => call('createGroup', name),
+      invite: (space, peer) => call('inviteToGroup', space, peer),
+      remove: (space, peer) => call('removeFromGroup', space, peer),
+      info: (space) => call('groupInfo', space),
+      list: () => call('listGroups'),
+      connect: (peer) => call('connect', peer),
     },
     personalSpaceId: () => call('personalSpaceId'),
     listLinkedDevices: () => call('listLinkedDevices'),
