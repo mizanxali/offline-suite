@@ -14,6 +14,7 @@ import type { Workspace } from '@suite/workspace';
 import { CallManager, type Options } from '../shared/calls';
 import { encodePacket, newCallId } from '../shared/protocol';
 import { FakeMedia, type FakeOptions } from './fake';
+import { RingWatcher } from '../../../clients/shared/rings';
 
 const MAC = 0,
   PHONE = 1,
@@ -337,6 +338,56 @@ test('Meet closed: a held ring rings when Meet opens in time, and becomes a miss
     );
     await a2.close();
     await b2.close();
+  }));
+
+test('Meet never opened: the shell shows the ring without taking it, and Meet opened from the banner answers', () =>
+  withPeople(async (net) => {
+    const [mac, , bob] = net.workspaces;
+    // Bob has never opened Meet. The opt-in comes from inboxPolicies when the workspace opens.
+    assert.deepEqual((await bob.inbox.status('meet')).policy?.keep, ['meet.cancel', 'meet.ring']);
+    // The shell's watcher (clients/shared/rings.ts), as the web, Mac and iPhone shells run it.
+    const shell = new RingWatcher(bob);
+    try {
+      const a = await meet(mac, {}, { repeatMs: 300 });
+      const id = await a.call(net.addresses[BOB], { video: true });
+      await net.waitFor(() => shell.snapshot()?.call === id, 'the shell banner');
+      assert.equal(shell.snapshot()!.from, net.addresses[MAC]);
+      assert.equal(shell.snapshot()!.video, true);
+      assert.ok((await bob.inbox.status('meet')).held > 0, 'the ring stays in the inbox for Meet');
+
+      // "Open Meet": the shell pauses and Meet takes the held ring.
+      shell.setPaused(true);
+      assert.equal(shell.snapshot(), null);
+      const b = await meet(bob);
+      await net.waitFor(() => phase(b) === 'incoming', 'Meet to ring');
+      assert.equal(b.snapshot().call!.id, id);
+      await b.accept({ video: false });
+      await net.waitFor(() => phase(a) === 'connected' && phase(b) === 'connected', 'connected');
+      await b.hangup();
+      await net.waitFor(() => outcome(a) === 'completed', 'ended');
+      await b.close();
+      await a.close();
+      shell.setPaused(false);
+      await net.settle(400);
+      assert.equal(shell.snapshot(), null, 'the finished call never shows again');
+
+      // The caller gives up: the banner clears, and Meet later logs one missed call.
+      const a2 = await meet(mac, {}, { repeatMs: 300 });
+      const id2 = await a2.call(net.addresses[BOB], { video: false });
+      await net.waitFor(() => shell.snapshot()?.call === id2, 'the second banner');
+      await a2.hangup();
+      await net.waitFor(() => shell.snapshot() === null, 'the cancel to clear the banner');
+      await a2.close();
+      const b2 = await meet(bob);
+      await net.waitFor(
+        () => b2.snapshot().log.some((r) => r.id === id2 && r.outcome === 'missed'),
+        'a missed call when Meet opens',
+      );
+      assert.notEqual(phase(b2), 'incoming', 'nothing rings');
+      await b2.close();
+    } finally {
+      shell.close();
+    }
   }));
 
 test('failures: a denied microphone, a lost connection and a dropped link all end cleanly', () =>

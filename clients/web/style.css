@@ -448,3 +448,42 @@ blockquote {
     scale: 1;
   }
 }
+.incoming {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, calc(100vw - 28px));
+  padding: 12px 12px 12px 14px;
+  background: white;
+  border: 1px solid #d5dfd9;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px #122d2833;
+}
+.incoming > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: white;
+  background: #007e73;
+}
+.incoming > div {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.incoming strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.incoming small {
+  color: #5b6f6a;
+}

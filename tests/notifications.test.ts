@@ -30,6 +30,7 @@ function fakeOs() {
     requestPermission: async () => 'granted',
     schedule: async () => {},
     cancel: async () => {},
+    dismiss: async () => {},
     replace: async (owner, items) => void os.calls.push({ owner, items: [...items] }),
     delivered: async (id) => os.delivered.has(id),
   };

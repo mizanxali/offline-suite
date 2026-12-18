@@ -205,7 +205,7 @@ The producer owns the source record. Consumers read it through a shared interfac
 | Drive and Photos → Docs, Slides, Mail, Sites | Asset hash, byte length, MIME type, display name and holder | Show missing bytes, then receive and verify the asset |
 | Keep and Docs → AI | Explicitly selected text, source ID and revision | Change the source during inference and retain the original revision on the result |
 
-Use stable IDs for references. A consumer should never have to write another app's private documents. Keep previews functional with example records until both ends of each integration exist. The shell mounts one app at a time, so a consumer asks for a Drive file or photo with `pickAsset` from `@suite/workspace/pick` (`asset.pick` answered by `asset.picked`). The shell shows a picker over the open app. See [Shared API](DEVELOPMENT.md#shared-api).
+Use stable IDs for references. A consumer should never have to write another app's private documents. Keep previews functional with example records until both ends of each integration exist. The shell mounts one app at a time, so a consumer asks for a Drive file or photo with `pickAsset` from `@suite/workspace/pick` (`asset.pick` answered by `asset.picked`). The shell shows a picker over the open app. See [Shared API](DEVELOPMENT.md#shared-api). The shell also opens AI for Keep's and Docs' `ai.selection`, and shows an incoming-call banner for Meet while Meet is closed. See [Messages between people and closed apps](DEVELOPMENT.md#messages-between-people-and-closed-apps).
 
 ### Suggested integration order
 

@@ -41,6 +41,7 @@ import {
   Unlink,
   Check,
   ChevronRight,
+  Phone,
 } from 'lucide-react';
 import { apps, type AppId } from '@suite/contracts';
 import { short, useWorkspace, usePad } from '@suite/ui';
@@ -50,6 +51,10 @@ import { openClient } from '@suite/client-runtime';
 import type { MacRuntime } from '../macos/runtime';
 import { Nearby } from '../macos/Nearby';
 import { AssetPicker } from './AssetPicker';
+import { notifications } from '@suite/notifications';
+import { routeIntegration } from '../shared/handoffs';
+import { useIncomingRing, type IncomingRing } from '../shared/rings';
+import { Tone } from '../../apps/meet/web/tone';
 type Runtime = BrowserRuntime | MacRuntime;
 const desktop = import.meta.env.MODE === 'macos';
 import './style.css';
@@ -296,6 +301,29 @@ function Devices({ runtime }: { runtime: Runtime }) {
     </div>
   );
 }
+/** An incoming call while Meet is closed. Meet takes the held ring from the inbox when it opens. */
+function IncomingCall({ ring, answer, ignore }: { ring: IncomingRing; answer: () => void; ignore: () => void }) {
+  useEffect(() => {
+    const tone = new Tone('ring');
+    return () => tone.stop();
+  }, [ring.call]);
+  const Icon = ring.video ? Video : Phone;
+  return (
+    <section className="incoming" aria-live="assertive" aria-label="Incoming call">
+      <span>
+        <Icon size={20} />
+      </span>
+      <div>
+        <strong>{ring.name}</strong>
+        <small>{ring.video ? 'Incoming video call' : 'Incoming call'}</small>
+      </div>
+      <button onClick={ignore}>Ignore</button>
+      <button className="primary" onClick={answer}>
+        Open Meet
+      </button>
+    </section>
+  );
+}
 function Shell({ runtime }: { runtime: Runtime }) {
   const w = runtime.workspace,
     state = useWorkspace(w);
@@ -303,6 +331,19 @@ function Shell({ runtime }: { runtime: Runtime }) {
     [selected, setSelected] = useState<AppId | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  // Hand-offs to an app that is closed, such as Keep's "Send to AI": hold the payload and open it.
+  const current = useRef(selected);
+  current.current = selected;
+  useEffect(
+    () =>
+      w.onIntegration((e) => {
+        const to = routeIntegration(e, current.current, (id) => modules.has(id));
+        if (to) setSelected(to);
+      }),
+    [w],
+  );
+  // Rings while Meet is closed. Meet rings by itself while it is open.
+  const incoming = useIncomingRing(w, selected === 'meet' || !modules.has('meet'), notifications);
   const manage = () => {
     setOpen(true);
     dialog.current?.showModal();
@@ -349,6 +390,13 @@ function Shell({ runtime }: { runtime: Runtime }) {
         </div>
       </header>
       <main>
+        {incoming.ring && (
+          <IncomingCall
+            ring={incoming.ring}
+            answer={() => setSelected('meet')}
+            ignore={incoming.dismiss}
+          />
+        )}
         {!open && alert}
         {selected && app ? (
           <section className="module">

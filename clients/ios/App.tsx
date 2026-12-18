@@ -33,6 +33,7 @@ import {
   Video,
   Sparkles,
   Layers,
+  Phone,
 } from 'lucide-react-native';
 import { apps, type AppId } from '@suite/contracts';
 import { palette as p, short, usePad, useWorkspace } from '@suite/ui';
@@ -40,6 +41,9 @@ import type { Workspace } from '@suite/workspace';
 import { openPhone, type PhoneRuntime } from './runtime';
 import { modules } from './registry';
 import { AssetPicker } from './AssetPicker';
+import { notifications } from '@suite/notifications';
+import { routeIntegration } from '../shared/handoffs';
+import { useIncomingRing, type IncomingRing } from '../shared/rings';
 
 const icons = {
   keep: StickyNote,
@@ -250,11 +254,60 @@ function Devices({ runtime }: { runtime: PhoneRuntime }) {
     </>
   );
 }
+/** An incoming call while Meet is closed. Meet takes the held ring from the inbox when it opens. */
+function IncomingCall({ ring, answer, ignore }: { ring: IncomingRing; answer: () => void; ignore: () => void }) {
+  const Icon = ring.video ? Video : Phone;
+  return (
+    <View style={s.incoming} accessibilityLiveRegion="assertive" accessibilityLabel="Incoming call">
+      <View style={s.incomingIcon}>
+        <Icon color="white" size={20} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.label} numberOfLines={1}>
+          {ring.name}
+        </Text>
+        <Text style={s.body}>{ring.video ? 'Incoming video call' : 'Incoming call'}</Text>
+      </View>
+      <Pressable accessibilityRole="button" onPress={ignore} style={s.ignore}>
+        <Text style={s.label}>Ignore</Text>
+      </Pressable>
+      <Button text="Open Meet" press={answer} />
+    </View>
+  );
+}
 function Home({ runtime }: { runtime: PhoneRuntime }) {
   const w = runtime.workspace,
     state = useWorkspace(w);
   const [screen, go] = useState<AppId | 'devices' | 'home'>('home');
   const back = () => go('home');
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (v) => setForeground(v === 'active'));
+    return () => sub.remove();
+  }, []);
+  // Hand-offs to an app that is closed, such as Keep's "Send to AI": hold the payload and open it.
+  const current = useRef(screen);
+  current.current = screen;
+  useEffect(
+    () =>
+      w.onIntegration((e) => {
+        const open = current.current;
+        const to = routeIntegration(
+          e,
+          open === 'home' || open === 'devices' ? null : open,
+          (id) => !!modules[id],
+        );
+        if (to) go(to);
+      }),
+    [w],
+  );
+  // Rings while Meet is closed, or while the app is in the background, where Meet cannot
+  // show its own screen. Also posted as a notification, which iOS shows in the background.
+  const incoming = useIncomingRing(
+    w,
+    (screen === 'meet' && foreground) || !modules.meet,
+    notifications,
+  );
   const selected = apps.find((a) => a[0] === screen);
   const Module = selected && modules[selected[0]];
   const connected = state.devices.some((d) => state.nearby.includes(d));
@@ -270,6 +323,9 @@ function Home({ runtime }: { runtime: PhoneRuntime }) {
           press={() => (screen === 'home' ? go('devices') : back())}
         />
       </View>
+      {incoming.ring && screen !== 'meet' && (
+        <IncomingCall ring={incoming.ring} answer={() => go('meet')} ignore={incoming.dismiss} />
+      )}
       {state.problem && (
         <Pressable onPress={w.clearError} style={s.error}>
           <Text>{state.problem} ×</Text>
@@ -408,4 +464,29 @@ const s = StyleSheet.create({
     backgroundColor: p.paper,
   },
   error: { padding: 16, backgroundColor: '#ffebe6' },
+  incoming: {
+    marginHorizontal: 12,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    backgroundColor: 'white',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: p.rule,
+    shadowColor: '#122d28',
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  incomingIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#007e73',
+  },
+  ignore: { paddingHorizontal: 10, minHeight: 44, justifyContent: 'center' },
 });

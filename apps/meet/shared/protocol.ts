@@ -7,6 +7,8 @@
 //
 // The sender is always the SDK's authenticated `from`, never a packet field.
 
+import { inboxPolicies } from '@suite/contracts';
+
 export const PROTOCOL_VERSION = 1;
 /** How long a caller rings before giving up. */
 export const RING_MS = 45_000;
@@ -111,9 +113,11 @@ export type Packet =
  * Meet's opt-in to the workspace inbox: rings and cancels that arrive while
  * Meet is closed are held and replayed when it opens, so a call still ringing
  * can be answered and an expired one becomes a missed call. The rest of the
- * signaling only matters during a live call and is never held.
+ * signaling only matters during a live call and is never held. The policy
+ * lives in `inboxPolicies` in `@suite/contracts`, so the host saves it when
+ * the workspace opens and a device holds rings before Meet is first opened.
  */
-export const MEET_INBOX = { keep: ['meet.ring', 'meet.cancel'], maxCount: 60, maxBytes: 64 * 1024 };
+export const MEET_INBOX = inboxPolicies.meet;
 
 type Body<T> = T extends Packet ? Omit<T, 'v' | 'app'> : never;
 export function encodePacket(body: Body<Packet>) {

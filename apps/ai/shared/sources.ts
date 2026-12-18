@@ -1,4 +1,3 @@
-import type { Integration } from '@suite/contracts';
 import type { Documents } from '@suite/workspace';
 import { listNotes, readNote } from '../../keep/shared/notes';
 import { PREFIX as KEEP_PREFIX, revision as keepRevision, type Note } from '../../keep/shared/schema';
@@ -79,23 +78,7 @@ export async function readSource(data: Documents, space: string, id: string): Pr
 /** Whether a document change can affect a source's text. */
 export const isSourceDoc = (doc: string) => doc.startsWith(KEEP_PREFIX) || doc.startsWith('docs.');
 
-export type Selection = Extract<Integration, { type: 'ai.selection' }>;
 export const sourceKindOf = (sourceId: string): SourceKind =>
   sourceId.startsWith(KEEP_PREFIX) ? 'keep' : sourceId.startsWith('docs.') ? 'docs' : 'text';
 
-/**
- * Hand-off holder for `ai.selection`. The shell mounts one app at a time, so
- * Keep and Docs publish while AI is closed. A host that wants the hand-off to
- * reach AI calls `holdSelection` from its `onIntegration` listener and opens
- * AI, which takes the held selection when it mounts. In-process only.
- */
-const slot = globalThis as { __suiteAiSelection?: Selection | null };
-export function holdSelection(event: Integration) {
-  if (event.type === 'ai.selection' && typeof event.text === 'string' && event.text.trim())
-    slot.__suiteAiSelection = event;
-}
-export function takeSelection(): Selection | null {
-  const held = slot.__suiteAiSelection ?? null;
-  slot.__suiteAiSelection = null;
-  return held;
-}
+export { holdSelection, takeSelection, type Selection } from './handoff';

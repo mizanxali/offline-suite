@@ -16,6 +16,7 @@ import {
 } from 'lucide-react-native';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { palette as p, useWorkspace } from '@suite/ui';
+import { notifications } from '@suite/notifications';
 import ContactPicker from '../../contacts/ios/ContactPicker';
 import type { Call, CallManager } from '../shared/calls';
 import { createRtcSession, unavailableSession, type MediaFactory } from '../shared/media';
@@ -38,6 +39,14 @@ const phoneMedia: MediaFactory = native
 export default function MeetPhone({ workspace, onClose }: AppProps) {
   const meet = useMeet(workspace, phoneMedia);
   const { manager, call } = meet;
+  useEffect(() => {
+    // The shell posts a notification for a call that rings while Meet is closed or the app is
+    // in the background. Ask once here, never at a ring.
+    void notifications
+      .permission()
+      .then((now) => (now === 'default' ? notifications.requestPermission() : now))
+      .catch(() => {});
+  }, []);
   if (!manager || !meet.ready)
     return (
       <View style={s.screen}>

@@ -13,7 +13,7 @@ These were agreed before building (2026-12-18).
 | Model | **Apple's on-device model** (Foundation Models framework), called from the Swift host | Nothing to download or bundle, and it is already on the Mac. The development Mac had 2.2 GB free disk, so a 1–2 GB GGUF would barely fit. Verified available on macOS 27.2.1 (M3 Pro). It needs Apple Intelligence turned on. |
 | Where the Mac processes requests | **The Mac host, always on.** `clients/macos/runtime.ts` starts the worker when the app launches. | The phone gets answers while the Mac window is closed or another app is open. The WKWebView is told not to throttle while hidden (`inactiveSchedulingPolicy = .none`). |
 | Scope | **Summarize, Action items, Ask a question** about the selected text. Each is a one-shot request. | All three use the same pipeline as the brief's summary. Multi-turn chat is a later milestone. |
-| Sources | **Keep and Docs picker inside AI** (read-only), plus pasted text, plus the existing `ai.selection` hand-off | No edits to other apps. Keep and Docs already publish `ai.selection` (see [Integration needs](#integration-needs)). |
+| Sources | **Keep and Docs picker inside AI** (read-only), plus pasted text, plus the existing `ai.selection` hand-off | No edits to other apps. Keep and Docs publish `ai.selection`, and the shell opens AI with it (see [Integration needs](#integration-needs)). |
 
 Running inference on the phone itself is out of scope. Every device other than the Mac only makes requests.
 
@@ -24,7 +24,8 @@ Running inference on the phone itself is out of scope. Every device other than t
 | `shared/schema.ts` | Document layout, per-device slots, parsing, limits, prompts, job scheduling (`chooseSlot`, `nextJob`) |
 | `shared/jobs.ts` | Requester operations: `request`, `cancel`, `forget`, `listJobs`, `listWorkers`, validation |
 | `shared/worker.ts` | `startWorker(workspace, model)`: claims queued jobs, runs the model, writes answers. `Model` interface, error mapping, split-in-halves fallback |
-| `shared/sources.ts` | Read-only Keep and Docs readers for the picker, revisions, `ai.selection` hand-off holder |
+| `shared/sources.ts` | Read-only Keep and Docs readers for the picker and revisions. Re-exports the hand-off holder |
+| `shared/handoff.ts` | `ai.selection` hand-off holder (`holdSelection`, `takeSelection`). No imports, so the shells can use it without Keep's and Docs' readers |
 | `shared/useAI.ts` | React hook for both screens, the "where inference runs" label, job status text |
 | `web/index.tsx`, `web/ai.css` | macOS and web screen. CSS is scoped under `.ai`. `?ai=echo` runs a test worker in the browser |
 | `ios/index.tsx` | React Native iPhone screen |
@@ -83,7 +84,7 @@ ai.worker.<device>       one per device that runs a model
 
 ## Integration needs
 
-1. **Hand-off from Keep and Docs.** Keep's "Send to AI" and Docs' "Ask AI about selection" already publish `ai.selection`, but the shell mounts one app at a time, so nothing hears it today. AI supports a held hand-off. The shell's (web, Mac and iPhone) `onIntegration` listener should call `holdSelection(event)` from `apps/ai/shared/sources.ts` and open AI. AI then takes the selection when it mounts and shows "Selection shared from Keep". While AI is open it also listens directly.
+1. [x] **Hand-off from Keep and Docs: done.** Keep's "Send to AI" and Docs' "Ask AI about selection" publish `ai.selection`. The web and Mac shell (`clients/web/main.tsx`) and the iPhone shell (`clients/ios/App.tsx`) listen with `onIntegration` and call `routeIntegration` from `clients/shared/handoffs.ts`. It calls `holdSelection(event)` and opens AI, which takes the selection on mount and shows "Selection shared from Keep" (or Docs). While AI is open, the shell does nothing and AI listens directly, so a selection is never held twice. An empty selection, or a client without AI installed, leaves the open app alone. Verified: routing in `tests/shell.test.ts` (pure logic). In Chromium, `tests/handoffs.mjs` passes against `npm run dev`: Keep → Send to AI opens AI with the note and the label. Docs' button and the iPhone shell are type-checked only (the iPhone app needs a rebuild by the integration session).
 2. **Rebuild the Mac app** (`npm run mac:ui`) to include `Host.swift`, `build.sh` and the worker. Then run `npm run mac:smoke`. The smoke test does not cover AI.
 3. **Regenerate the iOS registry** (`npm run ios:registry`) so the iPhone includes `apps/ai/ios`.
 4. **Physical run of the done-when scenario.** The internet uplink and cellular should be off, the Mac window closed, and the phone queueing while the Mac is out of reach and then reconnecting. Record the time.
@@ -136,3 +137,5 @@ Run on 2026-12-18 with suite commit `2775bdc` (plus this uncommitted work) on a 
 - the iPhone screen in a simulator or on a device. It is type-checked only. Selecting part of a read-only `TextInput` to send a passage on iPhone is unverified. Without a selection it sends the whole note.
 - the physical done-when scenario
 - browser-to-browser sync with two profiles. Sync between devices is covered by the replica tests.
+
+**Shell hand-off** (added later on 2026-12-18, suite commit `0fe4a8b` plus uncommitted work): `tests/shell.test.ts` covers `routeIntegration` (opens AI with the selection held, not when AI is open, not installed or the text is empty) as pure logic. `tests/handoffs.mjs` (Chromium, two linked profiles, real SDK over the browser transport, against the shared dev server) checks that Keep's Send to AI opens AI with "Selection shared from Keep". The Mac app renders the same shell but was not rebuilt. The iPhone shell is type-checked only.

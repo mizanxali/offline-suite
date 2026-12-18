@@ -103,6 +103,8 @@ export const inboxPolicies = {
   mail: { keep: ['letter', 'receipt'], maxCount: 100, maxBytes: 4 * 1024 * 1024 },
   calendar: { keep: ['invite', 'rsvp'], maxCount: 200, maxBytes: 512 * 1024 },
   contacts: { keep: ['contacts.card'], maxCount: 50, maxBytes: 256 * 1024 },
+  // Rings are repeated every few seconds while a call rings, so 60 covers several calls.
+  meet: { keep: ['meet.ring', 'meet.cancel'], maxCount: 60, maxBytes: 64 * 1024 },
 } satisfies Partial<Record<AppId, InboxPolicy>>;
 export function documentId(app: AppId, kind: string, id: string) {
   const name = [app, kind, id].join('.');

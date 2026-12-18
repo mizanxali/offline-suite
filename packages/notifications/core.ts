@@ -40,6 +40,12 @@ export interface Notifications {
   /** Cancel a scheduled notification. One already shown stays in Notification Center. */
   cancel(id: string): Promise<void>;
   /**
+   * Cancel a scheduled notification and also withdraw it from Notification
+   * Center if it was already shown, for alerts that stop being true, such as
+   * an incoming call that ended.
+   */
+  dismiss(id: string): Promise<void>;
+  /**
    * Make the scheduled notifications whose IDs start with `${owner}.` exactly
    * `items` (the soonest MAX_PER_OWNER of them): cancels the rest, adds new
    * ones and leaves unchanged ones alone.

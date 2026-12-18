@@ -9,6 +9,8 @@ export * from './core';
 
 const MAX_WAIT = 6 * 3600 * 1000;
 const timers = new Map<string, { n: Scheduled; handle: ReturnType<typeof setTimeout> }>();
+// Shown notifications by ID, so `dismiss` can close them.
+const shown = new Map<string, Notification>();
 const api = () => (typeof Notification === 'undefined' ? null : Notification);
 const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible';
 
@@ -29,7 +31,11 @@ function arm(n: Scheduled) {
       const N = api();
       if (N?.permission !== 'granted' || (n.quietInForeground && visible())) return;
       try {
-        new N(n.title, { body: n.body, tag: n.id });
+        const note = new N(n.title, { body: n.body, tag: n.id });
+        shown.set(n.id, note);
+        note.onclose = () => {
+          if (shown.get(n.id) === note) shown.delete(n.id);
+        };
       } catch {
         // Some hosts expose the constructor but refuse it outside a service worker.
       }
@@ -55,6 +61,11 @@ export const notifications: Notifications = {
   },
   async cancel(id) {
     clear(id);
+  },
+  async dismiss(id) {
+    clear(id);
+    shown.get(id)?.close();
+    shown.delete(id);
   },
   async replace(owner, items) {
     const prefix = owner + '.';

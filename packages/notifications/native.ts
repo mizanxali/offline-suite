@@ -122,6 +122,17 @@ export const notifications: Notifications = {
         await save(map);
       }
     }),
+  dismiss: (id) =>
+    serial(async () => {
+      // Removes a pending trigger and a notification already shown with this ID.
+      await notifee.cancelNotification(id);
+      shapes.delete(id);
+      const map = await load();
+      if ((map.get(id) ?? 0) > Date.now()) {
+        map.delete(id);
+        await save(map);
+      }
+    }),
   replace: (owner, items) =>
     serial(async () => {
       const prefix = owner + '.';
