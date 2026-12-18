@@ -335,7 +335,7 @@ export function useMail(w: Workspace, space: string) {
         const asset = await importBytes(w, data, fileName, mime);
         bytes.markLocal(asset.hash);
         await addAttachment(w.data, space, doc, asset);
-      }, 'Could not attach that file. Files can be up to 8 MB, and a letter carries up to 160 KB.'),
+      }, 'Could not attach that file. Files can be up to 8 MB.'),
     attachExample: (doc: string) => {
       const f = exampleFile();
       return act(doc, async () => {

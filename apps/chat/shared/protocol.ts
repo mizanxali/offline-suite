@@ -4,6 +4,7 @@
 //
 // The sender of a packet is the SDK's authenticated `sender` field on the
 // event, never a field inside the packet.
+import { inboxPolicies } from '@suite/contracts';
 
 export const PROTOCOL_VERSION = 1;
 export const MAX_TEXT = 4000;
@@ -60,6 +61,13 @@ export type TypingPacket = {
 /** Sent ephemerally when Chat opens, so peers resend anything this device's Chat missed. */
 export type HelloPacket = { v: 1; app: 'chat'; type: 'chat.hello' };
 export type Packet = MessagePacket | ReceiptPacket | TypingPacket | HelloPacket;
+
+/**
+ * Chat's opt-in to the workspace inbox: messages and receipts that reach this
+ * device while Chat is closed are held on the device and replayed when it
+ * opens. Typing and hello are live only and never held.
+ */
+export const CHAT_INBOX = inboxPolicies.chat;
 
 type Body<T> = T extends Packet ? Omit<T, 'v' | 'app'> : never;
 export function encodePacket(body: Body<Packet>) {

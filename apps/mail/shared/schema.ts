@@ -1,4 +1,4 @@
-import { documentId, type Asset } from '@suite/contracts';
+import { documentId, inboxPolicies, type Asset } from '@suite/contracts';
 
 // Document layout and wire format for Offline Mail, schema version 1.
 //
@@ -59,11 +59,20 @@ export const MAX_ATTACHMENTS = 10;
 /**
  * Attachments to another person travel inside the letter's encrypted message,
  * which the SDK caps at 256 KiB. Base64 grows bytes by a third, so the bytes of
- * all attachments together stay under 160 KiB.
+ * inline attachments together stay under 160 KiB. The rest travel by
+ * reference and are fetched from the sending device (`inlineHashes`).
  */
 export const MAX_INLINE_BYTES = 160 * 1024;
+/** Largest attachment sent by reference: the shared file service's per-file limit. */
+export const MAX_SHARED_BYTES = 8 * 1024 * 1024;
 /** The SDK refuses message content over 256 KiB. Leave headroom for the envelope. */
 export const MAX_WIRE_BYTES = 250 * 1024;
+/**
+ * Mail's opt-in to the workspace inbox: letters and receipts that reach this
+ * device while Mail is closed are held on the device (at most 100, 4 MiB) and
+ * replayed when Mail opens. `hello` is live only.
+ */
+export const MAIL_INBOX = inboxPolicies.mail;
 export const MAX_NAME = 120;
 
 export const C = {
@@ -337,7 +346,12 @@ export function holdersOf(record: { holders: Record<string, string[]> }, hash: s
 // The sender's address is never taken from the payload: the receiver uses the
 // SDK's authenticated `sender`. `fromName` is a display claim only.
 
-export type WireAttachment = Attachment & { data: string };
+/**
+ * `data` is the bytes as base64, inline. Without it the attachment travels by
+ * reference: the recipient fetches it from the sending device, which shared
+ * that hash with the recipient's address (`workspace.files.share`).
+ */
+export type WireAttachment = Attachment & { data?: string };
 export type WireLetter = {
   id: string;
   thread: string;
@@ -399,7 +413,13 @@ export function parseWire(content: unknown): Wire | null {
   for (const a of l.attachments) {
     const o = obj(a);
     const ref = parseAttachment(o);
-    if (!ref || typeof o.data !== 'string' || !B64.test(o.data)) return null;
+    if (!ref) return null;
+    if (o.data === undefined) {
+      if (ref.size > MAX_SHARED_BYTES) return null;
+      attachments.push(ref);
+      continue;
+    }
+    if (typeof o.data !== 'string' || !B64.test(o.data)) return null;
     if (base64Length(o.data) !== ref.size) return null;
     total += ref.size;
     attachments.push({ ...ref, data: o.data });

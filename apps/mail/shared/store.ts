@@ -6,8 +6,8 @@ import {
   INBOX_PREFIX,
   MAX_ATTACHMENTS,
   MAX_BODY_BYTES,
-  MAX_INLINE_BYTES,
   MAX_RECIPIENTS,
+  MAX_SHARED_BYTES,
   MAX_SUBJECT,
   SCHEMA,
   SENT_PREFIX,
@@ -258,10 +258,12 @@ export function sendProblems(d: Draft, local: (hash: string) => boolean) {
   if (body > MAX_BODY_BYTES)
     out.push(`The letter is ${formatSize(body)}. Letters hold up to ${formatSize(MAX_BODY_BYTES)} of text.`);
   if (!d.subject.trim() && !d.body.trim() && !d.attachments.length) out.push('Write something first.');
-  const total = d.attachments.reduce((n, a) => n + a.size, 0);
-  if (total > MAX_INLINE_BYTES)
+  // Up to MAX_INLINE_BYTES travel inside the letter; the rest by reference,
+  // fetched from this device, up to the file service's per-file limit.
+  const large = d.attachments.filter((a) => a.size > MAX_SHARED_BYTES);
+  if (large.length)
     out.push(
-      `Attachments total ${formatSize(total)}. A letter carries up to ${formatSize(MAX_INLINE_BYTES)} inside its encrypted message. Share larger files from Drive instead.`,
+      `${large.map((a) => `“${a.name}”`).join(', ')} ${large.length === 1 ? 'is' : 'are'} over ${formatSize(MAX_SHARED_BYTES)}. Files up to ${formatSize(MAX_SHARED_BYTES)} can be sent.`,
     );
   const missing = d.attachments.filter((a) => !local(a.hash));
   if (missing.length)

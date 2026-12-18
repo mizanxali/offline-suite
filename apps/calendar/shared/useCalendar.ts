@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Workspace } from '@suite/workspace';
 import {
+  CALENDAR_INBOX,
   EVENT_PREFIX,
   ID,
   INVITE_PREFIX,
@@ -145,17 +146,23 @@ export function useCalendar(
     alive.current = true;
     setReady(false);
     const send = (peer: string, content: string) => w.send(peer, content);
-    const off = w.onEvent((e) => {
-      if (e.type === 'message_received') {
+    // Calendar's own packets. Invitations and replies that arrived while
+    // Calendar was closed are replayed first, from the workspace inbox. The
+    // promise lets the inbox drop a held copy only once it is stored.
+    const offMessages = w.onMessage(
+      'calendar',
+      (m) => {
         const s = w.snapshot();
-        void handleMessage(w.data, space, { address: s.address, devices: s.devices }, e, send)
+        return handleMessage(w.data, space, { address: s.address, devices: s.devices }, m.event, send)
           .then((h) => {
             if (h.kind === 'invite') void loadInvite(h.eventId);
             if (h.kind === 'rsvp') void loadEvent(h.eventId);
           })
           .catch(() => w.report('Could not save a calendar invitation or reply.'));
-        return;
-      }
+      },
+      CALENDAR_INBOX,
+    );
+    const off = w.onEvent((e) => {
       if (
         e.type === 'message_delivered' ||
         e.type === 'message_failed' ||
@@ -221,6 +228,7 @@ export function useCalendar(
     return () => {
       alive.current = false;
       off();
+      offMessages();
       offIntegration();
     };
   }, [w, space, loadEvent, loadInvite, loadTask, loadContact]);
@@ -247,10 +255,11 @@ export function useCalendar(
   }, []);
   useEffect(() => {
     const s = scheduler.current;
-    if (!s) return;
+    // Wait for the first load: an empty plan would cancel this device's OS reminders.
+    if (!s || !ready) return;
     s.update(planReminders(events.values(), viewZone, Date.now()));
     setPlan(s.pending());
-  }, [events, viewZone]);
+  }, [events, viewZone, ready]);
 
   const run = useCallback(
     async <T>(fail: string, f: () => Promise<T>): Promise<T | null> => {

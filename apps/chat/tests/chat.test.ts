@@ -184,21 +184,45 @@ test('offline: queued both ways, delivered on reconnect, same order on both side
   await bus.close();
 });
 
-test('a message that arrives while Chat is closed is resent when Chat opens', async () => {
+test('a message that arrives while Chat is closed is held by the workspace inbox and stored once on open', async () => {
   let now = 2_000_000;
   const { bus, bob, a, b, ab, ba } = await pair({ now: () => now });
   await b.close();
   const id = (await a.send(ab, 'Are you there?'))!;
   await settle();
-  // Bob's device acknowledged it, but nothing stored it.
+  // Bob's device acknowledged it. Chat is closed, so the workspace inbox holds it.
   assert.equal(state(a, id), 'sent');
+  assert.equal((await bob.inbox.status('chat')).held, 1);
   now += 5000;
-  // Bob opens Chat: its hello makes Alice resend at once, without waiting for the backoff.
+  // Bob opens Chat: the held copy is replayed into the transcript and receipted.
+  // Its hello also makes Alice resend at once; the resend is deduped.
   const b2 = await bob.store({ now: () => now });
   await settle(40);
   assert.deepEqual(texts(b2, ba), ['Are you there?']);
   assert.equal(state(a, id), 'delivered');
+  assert.equal((await bob.inbox.status('chat')).held, 0);
   await Promise.all([a.close(), b2.close()]);
+  await bus.close();
+});
+
+test('the inbox delivers without a resend: Alice closed Chat before Bob opened his', async () => {
+  let now = 3_000_000;
+  const { bus, alice, bob, a, b, ab, ba } = await pair({ now: () => now });
+  await b.close();
+  const id = (await a.send(ab, 'Never open together'))!;
+  await settle();
+  await a.close();
+  // Neither Chat is open now. Bob's opens and finds the message.
+  const b2 = await bob.store({ now: () => now });
+  await settle(40);
+  assert.deepEqual(texts(b2, ba), ['Never open together']);
+  await b2.close();
+  // Bob's receipt waits in Alice's inbox until her Chat opens.
+  assert.equal((await alice.inbox.status('chat')).held, 1);
+  const a2 = await alice.store({ now: () => now });
+  await settle(40);
+  assert.equal(state(a2, id), 'delivered');
+  await a2.close();
   await bus.close();
 });
 

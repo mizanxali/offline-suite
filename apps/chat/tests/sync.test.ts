@@ -129,14 +129,14 @@ test('dedupe (real SDK): a repeated SDK message and a resend after Chat was clos
     await net.settle(800);
     assert.deepEqual(texts(b, ba), ['only once']);
 
-    // Bob's Chat is closed: his device acknowledges, but nothing stores the message.
+    // Bob's Chat is closed: his device acknowledges and the workspace inbox holds the message.
     await b.close();
     const later = (await a.send(ab, 'sent while Chat was closed'))!;
     await net.waitFor(() => state(a, later) === 'sent', 'the device acknowledgement');
     await net.settle(300);
     assert.equal(state(a, later), 'sent', 'no receipt without Chat');
     b = await store(bob);
-    // Bob's hello makes the Mac resend; the copy is stored once and receipted.
+    // The held copy is replayed, and Bob's hello makes the Mac resend too; it is stored once and receipted.
     await net.waitFor(() => state(a, later) === 'delivered', 'delivery after Chat opens');
     await net.settle(800);
     assert.deepEqual(texts(b, ba), ['only once', 'sent while Chat was closed']);
@@ -178,4 +178,37 @@ test('restart (real SDK, durable): transcript and delivery state survive, a queu
     await b.markRead(ba);
     await net.waitFor(() => state(a, queued) === 'read', 'read receipts after both restarts');
     await Promise.all([a.close(), b.close()]);
+  }, true));
+
+test('closed apps (real SDK, durable): a message and its receipt arrive although both Chats are never open at once', () =>
+  withPeople(async (net) => {
+    const [mac, , bobW] = net.workspaces;
+    const alice = net.addresses[MAC];
+    // Bob opened Chat once on this device (which opts Chat into the inbox), then closed it.
+    await (await store(bobW)).close();
+    let bob = bobW;
+
+    const a = await store(mac);
+    const ab = (await a.openDirect({ address: net.addresses[BOB], name: 'Bob' }))!;
+    const id = (await a.send(ab, 'Read this when you can'))!;
+    await net.waitFor(() => state(a, id) === 'sent', "Bob's device to acknowledge");
+    await a.close();
+    await net.waitFor(async () => (await bob.inbox.status('chat')).held === 1, "the message in Bob's inbox");
+
+    // Bob's device restarts before he opens Chat: the held message survives.
+    bob = await net.restart(BOB);
+    assert.equal((await bob.inbox.status('chat')).held, 1);
+    const b = await store(bob);
+    await net.waitFor(() => texts(b, directId(alice)).length === 1, 'the message in Bob\'s Chat');
+    assert.deepEqual(texts(b, directId(alice)), ['Read this when you can']);
+    await b.markRead(directId(alice));
+    await b.close();
+
+    // Alice's Chat was closed throughout: her inbox held both receipts.
+    await net.waitFor(async () => (await mac.inbox.status('chat')).held >= 2, "the receipts in Alice's inbox");
+    const a2 = await store(mac);
+    await net.waitFor(() => state(a2, id) === 'read', 'the replayed read receipt');
+    await mac.inbox.idle();
+    assert.equal((await mac.inbox.status('chat')).held, 0);
+    await a2.close();
   }, true));

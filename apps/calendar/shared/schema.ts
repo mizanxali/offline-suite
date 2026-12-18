@@ -19,6 +19,7 @@
 // change together, so two devices moving an event at the same time produce
 // one of the two times (last writer wins), never one device's start with the
 // other's end.
+import { inboxPolicies } from '@suite/contracts';
 
 import {
   dateStr,
@@ -282,6 +283,13 @@ export function parseInvite(id: string, doc: unknown): Invite | null {
 //   { app: 'calendar', v: 1, type: 'invite', eventId, rev, title, when, location,
 //     cancelled, attendee, token }
 //   { app: 'calendar', v: 1, type: 'rsvp', eventId, attendee, token, status, at, rev }
+
+/**
+ * Calendar's opt-in to the workspace inbox: invitations and replies that reach
+ * this device while Calendar is closed are held on the device and handled
+ * when Calendar opens.
+ */
+export const CALENDAR_INBOX = inboxPolicies.calendar;
 
 export type InviteMessage = {
   app: 'calendar';

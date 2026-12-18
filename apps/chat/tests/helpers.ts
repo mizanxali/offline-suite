@@ -6,6 +6,7 @@
 // engine is exercised in sync.test.ts.
 import { createTestWorkspace } from '@suite/workspace/testing';
 import type { EngineEvent, Workspace } from '@suite/workspace';
+import { Inbox } from '@suite/workspace/inbox';
 import type { Integration } from '@suite/contracts';
 import { ChatStore, type Host, type StoreOptions } from '../shared/store';
 
@@ -47,7 +48,10 @@ export class Bus {
     ready.forEach((q) => this.deliver(q));
   }
   async close() {
-    for (const p of this.peers) await p.w.close();
+    for (const p of this.peers) {
+      await p.inbox.close();
+      await p.w.close();
+    }
   }
 }
 
@@ -57,12 +61,15 @@ export class Peer {
   listeners = new Set<(e: EngineEvent) => void>();
   integrations = new Set<(e: Integration) => void>();
   host: Host;
+  /** The workspace inbox, fed by this bus: holds Chat's packets while no store is open. */
+  inbox: Inbox;
   constructor(
     readonly bus: Bus,
     readonly address: string,
     readonly w: Workspace,
   ) {
     const self = this;
+    this.inbox = new Inbox(w.data, (p) => this.problems.push(p));
     // The fixture's own data events (for example a Contacts card saved on this device).
     w.onEvent((e) => this.emit(e));
     this.host = {
@@ -76,6 +83,7 @@ export class Peer {
         self.listeners.add(fn);
         return () => self.listeners.delete(fn);
       },
+      onMessage: (app, fn, policy) => self.inbox.subscribe(app, fn, policy),
       onIntegration: (fn) => {
         self.integrations.add(fn);
         return () => self.integrations.delete(fn);
@@ -101,7 +109,10 @@ export class Peer {
     } as Host;
   }
   emit(e: EngineEvent) {
-    queueMicrotask(() => this.listeners.forEach((fn) => fn(e)));
+    queueMicrotask(() => {
+      this.inbox.receive(e);
+      this.listeners.forEach((fn) => fn(e));
+    });
   }
   publish(e: Integration) {
     this.integrations.forEach((fn) => fn(e));

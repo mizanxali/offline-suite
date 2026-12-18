@@ -1,9 +1,11 @@
-import { hasDoc, listDocsByPrefix, type EngineEvent, type Workspace } from '@suite/workspace';
+import { hasDoc, listDocsByPrefix, type AppMessage, type EngineEvent, type Workspace } from '@suite/workspace';
 import { listContactChoices } from '../../contacts/shared/export';
+import { inlineHashes } from './attachments';
 import { fromBase64, matches, toBase64 } from './bytes';
 import {
   C,
   INBOX_PREFIX,
+  MAIL_INBOX,
   MAX_WIRE_BYTES,
   SCHEMA,
   SENT_PREFIX,
@@ -28,12 +30,17 @@ import { attachment, int, readLetter, text } from './store';
 // `mail.inbox.<id>` in the recipient's own space and answers with a receipt.
 // Only that receipt marks a recipient `delivered`.
 //
+// Closed Mail. The launcher unmounts closed apps, so the postman reads its
+// packets through the workspace inbox (`onMessage` with `MAIL_INBOX`): a
+// letter or receipt that reaches a device while Mail is closed is held there
+// and replayed when Mail opens.
+//
 // Retries. The SDK keeps an unacknowledged message in its own outbox and sends
 // it when the recipient returns, but its acknowledgement only proves that the
-// recipient's engine got it, not that Mail stored it: the launcher unmounts
-// closed apps, so a letter can reach a device where Mail is not listening and
-// be dropped. So the postman resends until a receipt arrives (the same scheme
-// as Chat's outbox):
+// recipient's engine got it, not that Mail stored it (the recipient may never
+// have opened Mail on that device, or its inbox bound may have dropped it).
+// So the postman still resends until a receipt arrives (the same scheme as
+// Chat's outbox):
 //   - once on Send;
 //   - at once when the recipient's Mail shows it is open: it says `hello` on
 //     opening, and any letter or receipt from that device counts too;
@@ -85,6 +92,7 @@ export function explainFailure(reason: string) {
 
 export class Postman {
   private off: (() => void) | null = null;
+  private offMessages: (() => void) | null = null;
   private timer?: ReturnType<typeof setInterval>;
   private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private inflight = new Map<string, Flight>();
@@ -119,6 +127,8 @@ export class Postman {
   start() {
     if (this.off) return;
     this.off = this.w.onEvent(this.receive);
+    // Mail's own packets, held ones first.
+    this.offMessages = this.w.onMessage('mail', this.message, MAIL_INBOX);
     this.timer = setInterval(() => void this.pass(), Math.max(50, Math.floor(this.retryMs / 2)));
     void this.pass();
     void this.hello();
@@ -156,6 +166,8 @@ export class Postman {
   stop() {
     this.off?.();
     this.off = null;
+    this.offMessages?.();
+    this.offMessages = null;
     clearInterval(this.timer);
     this.graceTimers.forEach((t) => clearTimeout(t));
     this.graceTimers.clear();
@@ -272,11 +284,20 @@ export class Postman {
   /** The letter as it travels, with verified attachment bytes inline. */
   private async wireOf(letter: Letter): Promise<WireLetter> {
     const attachments: WireAttachment[] = [];
+    const inline = inlineHashes(letter.attachments);
+    const me = this.w.snapshot().address;
     for (const a of letter.attachments) {
       const bytes = await this.w.files.read(a.hash).catch(() => null);
       if (!bytes) throw new Error(`“${a.name}” is not on this device any more.`);
       if (!(await matches(bytes, a))) throw new Error(`“${a.name}” on this device is damaged.`);
-      attachments.push({ ...a, data: toBase64(bytes) });
+      if (inline.has(a.hash)) {
+        attachments.push({ ...a, data: toBase64(bytes) });
+        continue;
+      }
+      // Too large to carry: each recipient's device may fetch it from this one.
+      for (const r of letter.to)
+        if (r.address !== me) await this.w.files.share(r.address, a.hash).catch(() => undefined);
+      attachments.push({ ...a });
     }
     return {
       id: letter.id,
@@ -312,20 +333,25 @@ export class Postman {
     this.changed(doc);
   }
 
+  /**
+   * One Mail packet from the workspace inbox. Returns the step, so a held
+   * letter leaves the inbox only once it is filed.
+   */
+  private message = (m: AppMessage) => {
+    if (!this.off) return;
+    const wire = parseWire(m.content);
+    if (!wire) return;
+    // Mail accepts only what the SDK decrypted from an authenticated session.
+    if (m.event.encrypted === false) return;
+    // Any live Mail payload means Mail is open on that device now. A replayed one says nothing about now.
+    if (!m.replayed) this.nudge(m.from);
+    if (wire.type === 'hello') return;
+    if (wire.type === 'letter') return this.serial(() => this.accept(m.from, wire.letter)).catch(() => undefined);
+    return this.serial(() => this.receipt(m.from, wire.id)).catch(() => undefined);
+  };
+
   private receive = (e: EngineEvent) => {
     switch (e.type) {
-      case 'message_received': {
-        const wire = parseWire(e.content);
-        if (!wire || typeof e.sender !== 'string') return;
-        // Mail accepts only what the SDK decrypted from an authenticated session.
-        if (e.encrypted === false) return;
-        // Any Mail payload means Mail is open on that device now.
-        this.nudge(e.sender);
-        if (wire.type === 'hello') return;
-        if (wire.type === 'letter') void this.serial(() => this.accept(e.sender as string, wire.letter)).catch(() => undefined);
-        else void this.serial(() => this.receipt(e.sender as string, wire.id)).catch(() => undefined);
-        return;
-      }
       case 'message_delivered':
       case 'message_failed': {
         if (typeof e.message_id !== 'string') return;
@@ -391,6 +417,8 @@ export class Postman {
     // length and SHA-256 match the reference the letter carries.
     const held: string[] = [];
     for (const a of letter.attachments) {
+      // By reference: fetched later from the sender's device, recorded as its holder below.
+      if (a.data === undefined) continue;
       try {
         const bytes = fromBase64(a.data);
         if (!(await matches(bytes, a))) continue;
@@ -417,6 +445,7 @@ export class Postman {
       const { data: _bytes, ...ref } = a;
       await data.mapSet(this.space, doc, C.att, a.hash, attachment(ref));
       if (held.includes(a.hash)) await data.mapSet(this.space, doc, C.holders, holderKey(a.hash, me), int(now));
+      else if (a.data === undefined) await data.mapSet(this.space, doc, C.holders, holderKey(a.hash, sender), int(now));
     }
     await m('id', text(letter.id));
     await data.flush(this.space, doc);

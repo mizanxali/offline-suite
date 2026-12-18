@@ -1,4 +1,4 @@
-import { listDocsByPrefix, type EngineEvent, type Workspace } from '@suite/workspace';
+import { listDocsByPrefix, type AppMessage, type EngineEvent, type Workspace } from '@suite/workspace';
 import type { Integration } from '@suite/contracts';
 import { contactsForAddress, listContactChoices } from '../../contacts/shared/export';
 import { UNKNOWN, cleanName, fromContact, labelPeople } from './contacts';
@@ -7,6 +7,7 @@ import {
   MAX_RECEIPT_IDS,
   MAX_TEXT,
   MAX_TITLE,
+  CHAT_INBOX,
   encodePacket,
   isAddress,
   parsePacket,
@@ -58,7 +59,10 @@ import {
 //   read-only interface (`apps/contacts/shared/export.ts`): by contact ID for
 //   chosen people, by device address for incoming senders.
 
-export type Host = Pick<Workspace, 'data' | 'send' | 'onEvent' | 'onIntegration' | 'snapshot' | 'report'>;
+export type Host = Pick<
+  Workspace,
+  'data' | 'send' | 'onEvent' | 'onMessage' | 'onIntegration' | 'snapshot' | 'report'
+>;
 export type StoreOptions = {
   now?: () => number;
   /** Timer for typing expiry and resends. 0 disables it (tests call `tick`). Default 1000. */
@@ -152,7 +156,13 @@ export class ChatStore {
   // ---- Lifecycle ---------------------------------------------------------------
 
   async open() {
-    this.offs.push(this.host.onEvent(this.onEvent), this.host.onIntegration(this.onIntegration));
+    this.offs.push(
+      this.host.onEvent(this.onEvent),
+      this.host.onIntegration(this.onIntegration),
+      // Chat's own packets only. Messages and receipts that arrived while Chat
+      // was closed are replayed first, from the workspace inbox.
+      this.host.onMessage('chat', this.onPacket, CHAT_INBOX),
+    );
     // Events that arrive while loading wait in the write queue behind the load.
     await this.write(() => this.load(), 'Could not read your chats.');
     this.ready = true;
@@ -563,8 +573,6 @@ export class ChatStore {
   private onEvent = (e: EngineEvent) => {
     if (this.closed) return;
     switch (e.type) {
-      case 'message_received':
-        return this.onMessage(e);
       case 'message_delivered':
       case 'message_failed': {
         const id = e.message_id;
@@ -622,35 +630,39 @@ export class ChatStore {
     }
   };
 
-  private onMessage(e: EngineEvent) {
-    const from = e.sender;
-    if (typeof from !== 'string' || from === this.me || !isAddress(from)) return;
-    const p = parsePacket(e.content);
+  /**
+   * One Chat packet from the workspace inbox. Returns the write, so a replayed
+   * message is removed from the inbox only once it is in the transcript.
+   */
+  private onPacket = (m: AppMessage) => {
+    if (this.closed) return;
+    const from = m.from;
+    if (from === this.me || !isAddress(from)) return;
+    const p = parsePacket(m.content);
     if (!p) return;
     switch (p.type) {
       case 'chat.message':
-        void this.write(async () => {
+        return this.write(async () => {
           await this.receive(from, p);
-          // Their Chat is open: anything of ours it missed can go now.
-          await this.sweep(from, true);
+          // Their Chat is open: anything of ours it missed can go now. A
+          // replayed message says nothing about now.
+          if (!m.replayed) await this.sweep(from, true);
         }, 'Could not save a received message.');
-        return;
       case 'chat.receipt':
-        void this.write(async () => {
+        return this.write(async () => {
           const changes = p.ids
             .map((id) => this.index.get(id))
-            .filter((m): m is Message => !!m?.mine && !!m.out[from])
+            .filter((x): x is Message => !!x?.mine && !!x.out[from])
             .map((msg) => ({ msg, to: from, s: p.state as Delivery }));
           await this.advance(changes);
         }, 'Could not update a delivery state.');
-        return;
       case 'chat.typing':
         return this.onTyping(from, p.conv ? p.conv : directId(from), p.on);
       case 'chat.hello':
         void this.write(() => this.sweep(from, true), 'Could not resend a message.');
         return;
     }
-  }
+  };
 
   private known(address: string): Member {
     for (const c of this.contacts) if (c.address === address) return { ...c };

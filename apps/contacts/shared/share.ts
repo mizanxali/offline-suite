@@ -1,4 +1,5 @@
-import { hasDoc, type Documents, type EngineEvent, type Workspace } from '@suite/workspace';
+import { inboxPolicies } from '@suite/contracts';
+import { hasDoc, listDocsByPrefix, type Documents, type EngineEvent, type Workspace } from '@suite/workspace';
 import { createContact, emptyDraft, newEntry, validateDraft, type Draft } from './contacts';
 import { FIELDS, KINDS, LIMITS, contactDoc, newId, obj, validId, type Contact, type Field, type Kind } from './schema';
 
@@ -107,4 +108,61 @@ export async function saveReceived(data: Documents, space: string, r: Received) 
   const doc = receivedDoc(r);
   if (await hasDoc(data, space, doc)) return doc;
   return createContact(data, space, toDraftFrom(r.card), doc.slice('contacts.card.'.length));
+}
+
+// ---- Received cards waiting for a decision -----------------------------------
+//
+// A shared card reaches Contacts through the workspace inbox (`onMessage` with
+// `CONTACTS_INBOX`), so one that arrives while Contacts is closed is held by
+// the workspace and handed over when Contacts opens. Contacts then keeps it,
+// until the user saves or dismisses it, in its own device-local space: a space
+// name that is neither a peer address nor a group ID never leaves the device,
+// so pending cards are not copied to linked devices and survive restarts.
+
+/** Contacts' opt-in to the workspace inbox: shared cards only. */
+export const CONTACTS_INBOX = inboxPolicies.contacts;
+export const RECEIVED_SPACE = 'contacts.local';
+const PENDING_PREFIX = 'contacts.received.';
+/** Most received cards kept waiting for a decision. The oldest is dropped first. */
+export const MAX_PENDING = 50;
+const pendingDoc = (id: string) => PENDING_PREFIX + id;
+
+function parseReceived(json: string): Received | null {
+  try {
+    const r = obj(JSON.parse(json));
+    if (!validId(r.id) || typeof r.from !== 'string' || typeof r.messageId !== 'string') return null;
+    if (typeof r.at !== 'number' || !Number.isFinite(r.at)) return null;
+    // The stored card passes the same validation as one arriving on the wire.
+    const m = parseCardMessage(encodeCard(r.card as SharedCard, r.id));
+    return m ? { id: m.id, messageId: r.messageId, from: r.from, at: r.at, card: m.card } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Received cards waiting on this device, oldest first. */
+export async function listReceived(data: Documents): Promise<Received[]> {
+  const out: Received[] = [];
+  for (const doc of await listDocsByPrefix(data, RECEIVED_SPACE, PENDING_PREFIX)) {
+    const v = await data.mapGet(RECEIVED_SPACE, doc, 'm', 'json');
+    const r = v?.kind === 'text' ? parseReceived(v.value) : null;
+    if (r) out.push(r);
+  }
+  return out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+}
+
+/** Keeps a received card on this device until it is saved or dismissed. One per share ID. */
+export async function keepReceived(data: Documents, r: Received) {
+  const doc = pendingDoc(r.id);
+  if (!(await hasDoc(data, RECEIVED_SPACE, doc))) {
+    await data.mapSet(RECEIVED_SPACE, doc, 'm', 'json', { kind: 'text', value: JSON.stringify(r) });
+    await data.flush(RECEIVED_SPACE, doc);
+  }
+  const all = await listReceived(data);
+  for (const old of all.slice(0, Math.max(0, all.length - MAX_PENDING))) await dropReceived(data, old.id);
+}
+
+/** Forgets a received card after it was saved or dismissed. */
+export async function dropReceived(data: Documents, id: string) {
+  if (await hasDoc(data, RECEIVED_SPACE, pendingDoc(id))) await data.deleteDoc(RECEIVED_SPACE, pendingDoc(id));
 }

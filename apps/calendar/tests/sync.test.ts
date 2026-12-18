@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createReplicas, type Replicas } from '@suite/workspace/replicas';
 import type { Workspace } from '@suite/workspace';
+import { CALENDAR_INBOX } from '../shared/schema';
 import {
   createEvent,
   moveEvent,
@@ -203,20 +204,32 @@ test('a durable restart keeps events and replans the same reminder; an edit made
   }
 });
 
-/** Wires one device the way the screen does: incoming invitations and replies, and delivery states. */
+/**
+ * Wires one device the way the screen does: Calendar's own messages through
+ * the workspace inbox (held while detached, replayed on attach), and delivery
+ * states from the SDK's events.
+ */
 function attach(w: Workspace, space: string, log: Handled[]) {
   const pending = new Map<string, Outgoing>();
   const send = (peer: string, content: string) => w.send(peer, content);
   let chain = Promise.resolve();
-  const off = w.onEvent((e) => {
-    chain = chain.then(async () => {
-      if (e.type === 'message_received') {
+  const offMessages = w.onMessage(
+    'calendar',
+    (msg) => {
+      const run = chain.then(async () => {
         const s = w.snapshot();
         log.push(
-          await handleMessage(w.data, space, { address: s.address, devices: s.devices }, e, send),
+          await handleMessage(w.data, space, { address: s.address, devices: s.devices }, msg.event, send),
         );
-      } else await trackDelivery(w.data, space, pending, e);
-    });
+      });
+      chain = run;
+      return run;
+    },
+    CALENDAR_INBOX,
+  );
+  const offEvents = w.onEvent((e) => {
+    if (e.type === 'message_delivered' || e.type === 'message_failed' || e.type === 'message_deferred')
+      chain = chain.then(() => trackDelivery(w.data, space, pending, e).then(() => undefined));
   });
   return {
     send,
@@ -224,8 +237,14 @@ function attach(w: Workspace, space: string, log: Handled[]) {
     invite: async (id: string, only?: string[]) => {
       for (const [k, v] of await sendInvites(w.data, space, id, send, { only })) pending.set(k, v);
     },
-    idle: () => chain,
-    off,
+    idle: async () => {
+      await w.inbox.idle();
+      await chain;
+    },
+    off: () => {
+      offMessages();
+      offEvents();
+    },
   };
 }
 
@@ -454,6 +473,54 @@ test('Tasks records from another device: moving a due date offline shows one upd
       [],
       'Calendar wrote nothing',
     );
+  } finally {
+    await net.close();
+  }
+});
+
+test('closed Calendars (workspace inbox): an invitation and its reply arrive although the two Calendars are never open at once', async () => {
+  const { net, space, guestSpace } = await people();
+  try {
+    const [mac, , guest] = net.workspaces;
+    const [macLog, guestLog]: Handled[][] = [[], []];
+    // The guest opened Calendar once on this device (opting it into the inbox), then closed it.
+    attach(guest, guestSpace, guestLog).off();
+    const id = await createEvent(mac.data, space, {
+      title: 'Offsite',
+      when: { allDay: true, start: '2027-01-05', end: '2027-01-06' },
+      organizer: net.addresses[0],
+    });
+    const guestAddress = net.addresses[2];
+    await addAttendee(mac.data, space, id, { address: guestAddress, name: 'Sam Rivera', contactId: 'c1' });
+    const m = attach(mac, space, macLog);
+    await m.invite(id);
+    await net.waitFor(
+      async () => (await readEvent(mac.data, space, id))!.delivery[guestAddress]?.state === 'delivered',
+      'the SDK delivery',
+    );
+    await m.idle();
+    m.off();
+
+    // Held on the guest's device, not yet stored as an invitation.
+    await net.waitFor(async () => (await guest.inbox.status('calendar')).held === 1, 'the held invitation');
+    assert.equal(await readInvite(guest.data, guestSpace, id), null);
+
+    // The guest's Calendar opens alone, stores the invitation and replies.
+    const g = attach(guest, guestSpace, guestLog);
+    await g.idle();
+    assert.deepEqual(guestLog.map((h) => h.kind), ['invite']);
+    assert.equal((await readInvite(guest.data, guestSpace, id))!.title, 'Offsite');
+    await respond(guest.data, guestSpace, id, 'accepted', g.send);
+    g.off();
+
+    // The organizer's Calendar was closed: the reply waits in the Mac's inbox.
+    await net.waitFor(async () => (await mac.inbox.status('calendar')).held === 1, 'the held reply');
+    assert.equal((await readEvent(mac.data, space, id))!.responses[guestAddress], undefined);
+    const again = attach(mac, space, macLog);
+    await again.idle();
+    assert.equal((await readEvent(mac.data, space, id))!.responses[guestAddress].status, 'accepted');
+    assert.equal((await mac.inbox.status('calendar')).held, 0);
+    again.off();
   } finally {
     await net.close();
   }

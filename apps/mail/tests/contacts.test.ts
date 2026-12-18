@@ -11,7 +11,7 @@ import { listContactChoices, resolveSelection, selectionFor, type ContactChoice 
 import { cardsByAddress, detail, fromContact, resolveRecipient, senderName } from '../shared/people';
 import { INBOX_PREFIX, inboxDoc, sentDoc } from '../shared/schema';
 import { addRecipient, createDraft, readDraft, readLetter, sendDraft } from '../shared/store';
-import { converge, people, postmen } from './helpers';
+import { converge, countLetters, people, postmen } from './helpers';
 
 const card = (d: Partial<Card>): Card => ({ ...emptyDraft(), ...d });
 
@@ -92,7 +92,7 @@ test('two contacts named the same: the picker’s choice is told apart, addresse
   }
 });
 
-test('Mail closed on the recipient: the letter goes at once when their Mail opens and says hello, not on the next backoff', async () => {
+test('no inbox opt-in on the recipient’s device (an older host, or opted out): the letter goes at once when their Mail opens and says hello, not on the next backoff', async () => {
   const { net, alice, bobSpace, addresses } = await people();
   const [, phone, bob] = net.workspaces;
   const [, phoneAddr, bobAddr] = addresses;
@@ -100,13 +100,16 @@ test('Mail closed on the recipient: the letter goes at once when their Mail open
   const alicePost = postmen([[phone, alice]], { retryMs: 60_000, graceMs: 60_000, minGapMs: 50 });
   let bobPost: ReturnType<typeof postmen> | null = null;
   try {
+    // The host opts Mail in at startup; remove it to exercise the resend fallback.
+    await bob.inbox.register('mail', null);
     await createContact(bob.data, bobSpace, card({ given: 'Alice', peer: [newEntry('iPhone', phoneAddr)] }));
     const { doc } = await createDraft(phone.data, alice, phoneAddr, { body: 'Are you there?', to: [{ address: bobAddr, name: 'Bob', contact: '' }] });
     const id = await sendDraft(phone.data, alice, phoneAddr, 'Alice', (await readDraft(phone.data, alice, doc))!, () => true);
     await alicePost.list[0].retry(id);
     await net.waitFor(async () => (await readLetter(phone.data, alice, sentDoc(id)))?.delivery[0].state === 'reached', 'the SDK acknowledgement');
     await net.settle(300);
-    assert.deepEqual(await listDocsByPrefix(bob.data, bobSpace, INBOX_PREFIX), [], 'dropped: Mail was closed on Bob’s device');
+    assert.deepEqual(await listDocsByPrefix(bob.data, bobSpace, INBOX_PREFIX), [], 'dropped: Mail is closed and not opted in on Bob’s device');
+    assert.equal((await bob.inbox.status('mail')).held, 0, 'nothing held without an opt-in');
     assert.equal(alicePost.list[0].backoff(1), 60_000);
     assert.equal(alicePost.list[0].backoff(30), 600_000, 'backoff doubles up to a 10 minute cap');
 
@@ -151,4 +154,41 @@ test('resolveRecipient and senderName without a device', () => {
   // Two cards listing one device are both named.
   const shared = [choice('c1', 'Jo', A), choice('c3', 'Meg', A)];
   assert.equal(senderName(A, 'claim', cardsByAddress(shared)).name, 'Jo or Meg');
+});
+
+test('Mail closed on both sides (workspace inbox): a letter and its receipt arrive although both Mails are never open at once, with no resend', async () => {
+  const { net, alice, bobSpace, addresses } = await people();
+  const [, phone, bob] = net.workspaces;
+  const [, phoneAddr, bobAddr] = addresses;
+  const sent = countLetters(phone);
+  const slow = { retryMs: 60_000, graceMs: 60_000, minGapMs: 50 };
+  try {
+    // Bob opened Mail once on this device, which opts Mail into the inbox, then closed it.
+    postmen([[bob, bobSpace]], slow).stop();
+    const alicePost = postmen([[phone, alice]], slow);
+    const { doc } = await createDraft(phone.data, alice, phoneAddr, { body: 'While you were out', to: [{ address: bobAddr, name: 'Bob', contact: '' }] });
+    const id = await sendDraft(phone.data, alice, phoneAddr, 'Alice', (await readDraft(phone.data, alice, doc))!, () => true);
+    await alicePost.list[0].retry(id);
+    await net.waitFor(async () => (await readLetter(phone.data, alice, sentDoc(id)))?.delivery[0].state === 'reached', 'the SDK acknowledgement');
+    await alicePost.list[0].idle();
+    alicePost.stop();
+    await net.waitFor(async () => (await bob.inbox.status('mail')).held === 1, 'the letter held on Bob’s device');
+    assert.deepEqual(await listDocsByPrefix(bob.data, bobSpace, INBOX_PREFIX), [], 'not filed while Mail is closed');
+
+    // Bob's Mail opens alone: the held letter is filed and receipted.
+    const bobPost = postmen([[bob, bobSpace]], slow);
+    await net.waitFor(async () => (await listDocsByPrefix(bob.data, bobSpace, INBOX_PREFIX)).length === 1, 'the letter filed');
+    assert.deepEqual(await listDocsByPrefix(bob.data, bobSpace, INBOX_PREFIX), [inboxDoc(id)]);
+    await bobPost.list[0].idle();
+    bobPost.stop();
+
+    // Alice's Mail was closed: the receipt waited in her inbox.
+    await net.waitFor(async () => (await phone.inbox.status('mail')).held === 1, 'the receipt held on Alice’s phone');
+    const again = postmen([[phone, alice]], slow);
+    await net.waitFor(async () => (await readLetter(phone.data, alice, sentDoc(id)))?.delivery[0].state === 'delivered', 'delivered');
+    assert.equal(sent.letters, 1, 'one copy, no resend');
+    again.stop();
+  } finally {
+    await net.close();
+  }
 });

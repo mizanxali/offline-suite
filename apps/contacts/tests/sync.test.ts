@@ -23,7 +23,18 @@ import {
 } from '../shared/contacts';
 import { listContactChoices, publishSelection, resolveSelection } from '../shared/export';
 import { PREFIX } from '../shared/schema';
-import { cardFor, receivedFrom, saveReceived, sendCard, type Received } from '../shared/share';
+import {
+  CONTACTS_INBOX,
+  RECEIVED_SPACE,
+  cardFor,
+  dropReceived,
+  keepReceived,
+  listReceived,
+  receivedFrom,
+  saveReceived,
+  sendCard,
+  type Received,
+} from '../shared/share';
 
 const opts = { prefix: PREFIX };
 const draft = (d: Partial<Draft>): Draft => ({ ...emptyDraft(), ...d });
@@ -243,12 +254,10 @@ test('a card deleted on one device and edited offline on the other comes back', 
       if (e.type === 'data_changed' && e.doc_id === doc) revived = true;
     });
     net.online(phone);
-    // `converge` compares docJson strings, and a revived document can list its
-    // collections in a different order on each replica, so compare the cards.
-    await net.waitFor(
-      async () => revived && (await readContact(mac.data, space, doc))?.phone.length === 1,
-      'revived card',
-    );
+    // The revived document lists its collections in a different order on each
+    // replica. `converge` compares canonically, so that still counts as equal.
+    await net.converge(opts);
+    await net.waitFor(() => revived, 'revived card');
     off();
     assert.deepEqual(await summary(mac, space, doc), await summary(phone, space, doc));
     assert.deepEqual((await summary(mac, space, doc)).phones, ['555 7000']);
@@ -305,6 +314,66 @@ test('sharing a card with another person: explicit, encrypted, saved once', asyn
     assert.equal(list[0].notes, '');
     // Bob's copy never reaches Alice's space.
     assert.deepEqual((await listContacts(alice.data, aSpace)).map((c) => c.doc), [doc]);
+  } finally {
+    await net.close();
+  }
+});
+
+test('a card shared while Contacts is closed is held, kept until a decision, and survives restarts', async () => {
+  const net = await createReplicas({ names: ['alice', 'bob', 'bob-phone'], count: 3, link: false, durable: true });
+  try {
+    const [alice, , bobPhone] = net.workspaces;
+    let bob = net.workspaces[1];
+    await alice.create();
+    await bob.create();
+    await bobPhone.join(await bob.issue());
+    await net.waitFor(() => bobPhone.snapshot().space === bob.snapshot().space, "Bob's phone to join");
+    const aSpace = alice.snapshot().space!;
+    const bSpace = bob.snapshot().space!;
+    // What useContacts does while the Contacts screen is open.
+    const open = (w: Workspace) => {
+      const shown: Received[] = [];
+      const off = w.onMessage(
+        'contacts',
+        async (m) => {
+          const r = receivedFrom(m.event);
+          if (r) {
+            await keepReceived(w.data, r);
+            shown.push(r);
+          }
+        },
+        CONTACTS_INBOX,
+      );
+      return { shown, off };
+    };
+    // Bob opened Contacts once on his Mac, then closed it.
+    open(bob).off();
+    await bob.inbox.idle();
+
+    const doc = await createContact(alice.data, aSpace, draft({ given: 'Alice', peer: [newEntry('Mac', net.addresses[0])] }));
+    await sendCard(alice, net.addresses[1], cardFor(await read(alice, aSpace, doc)));
+    await net.waitFor(async () => (await bob.inbox.status('contacts')).held === 1, "the card held on Bob's Mac");
+
+    // Bob's Mac restarts, then Contacts opens and shows the card, but Bob closes it without deciding.
+    bob = await net.restart(1);
+    const first = open(bob);
+    await bob.inbox.idle();
+    assert.deepEqual(first.shown.map((r) => r.card.given), ['Alice']);
+    first.off();
+    assert.equal((await bob.inbox.status('contacts')).held, 0, 'handed over to Contacts');
+
+    // It stays on the device across another restart, and never reaches Bob's phone.
+    bob = await net.restart(1);
+    const waiting = await listReceived(bob.data);
+    assert.deepEqual(waiting.map((r) => [r.card.given, r.from]), [['Alice', net.addresses[0]]]);
+    assert.deepEqual(await bobPhone.data.listDocs(RECEIVED_SPACE), []);
+    assert.deepEqual(await listContacts(bobPhone.data, bSpace), []);
+
+    // Saving creates one card in Bob's space; the pending copy is then forgotten.
+    await saveReceived(bob.data, bSpace, waiting[0]);
+    await dropReceived(bob.data, waiting[0].id);
+    assert.deepEqual(await listReceived(bob.data), []);
+    assert.equal((await listContacts(bob.data, bSpace)).length, 1);
   } finally {
     await net.close();
   }

@@ -13,7 +13,16 @@ import {
   validateDraft,
   type Draft,
 } from './contacts';
-import { receivedFrom, sendCard, type Received, type SharedCard } from './share';
+import {
+  CONTACTS_INBOX,
+  dropReceived,
+  keepReceived,
+  listReceived,
+  receivedFrom,
+  sendCard,
+  type Received,
+  type SharedCard,
+} from './share';
 
 // React state shared by the web and iPhone screens. React only: no DOM or
 // React Native imports.
@@ -25,7 +34,7 @@ export function useContacts(w: Workspace, space: string) {
   const [revived, setRevived] = useState<ReadonlySet<string>>(new Set());
   // The last card another device deleted, so an open card can explain why it closed.
   const [gone, setGone] = useState<string | null>(null);
-  // Cards other people shared, held in memory until saved or dismissed.
+  // Cards other people shared, kept on this device (`contacts.local`) until saved or dismissed.
   const [inbox, setInbox] = useState<Received[]>([]);
   // Delivery of cards this device sent, by message ID.
   const [sent, setSent] = useState<Readonly<Record<string, 'sending' | 'delivered' | 'failed'>>>({});
@@ -60,12 +69,29 @@ export function useContacts(w: Workspace, space: string) {
         if (alive.current) w.report('Could not read your contacts.');
       }
     };
+    const add = (r: Received) => {
+      if (alive.current) setInbox((list) => (list.some((x) => x.id === r.id) ? list : [...list, r]));
+    };
+    // Shared cards, including ones the workspace held while Contacts was
+    // closed. Each is kept on the device before the inbox lets go of it.
+    const offMessages = w.onMessage(
+      'contacts',
+      async (m) => {
+        const r = receivedFrom(m.event);
+        if (!r) return;
+        try {
+          await keepReceived(w.data, r);
+        } catch {
+          w.report('Could not keep a received card.');
+        }
+        add(r);
+      },
+      CONTACTS_INBOX,
+    );
+    void listReceived(w.data)
+      .then((list) => list.forEach(add))
+      .catch(() => undefined);
     const off = w.onEvent((e) => {
-      if (e.type === 'message_received') {
-        const r = receivedFrom(e);
-        if (r) setInbox((list) => (list.some((x) => x.id === r.id) ? list : [...list, r]));
-        return;
-      }
       if (e.type === 'message_delivered' || e.type === 'message_failed') {
         const id = e.message_id;
         if (typeof id === 'string')
@@ -87,6 +113,7 @@ export function useContacts(w: Workspace, space: string) {
     return () => {
       alive.current = false;
       off();
+      offMessages();
       // Every operation flushes before returning, so nothing is pending here.
       void w.data.flushAll().catch(() => undefined);
     };
@@ -146,7 +173,10 @@ export function useContacts(w: Workspace, space: string) {
     gone,
     clearGone: () => setGone(null),
     inbox,
-    dismissReceived: (id: string) => setInbox((list) => list.filter((r) => r.id !== id)),
+    dismissReceived: (id: string) => {
+      setInbox((list) => list.filter((r) => r.id !== id));
+      void dropReceived(w.data, id).catch(() => undefined);
+    },
     sent,
     share,
     refresh,
