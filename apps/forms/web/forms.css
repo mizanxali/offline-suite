@@ -1,0 +1,356 @@
+/* Offline Forms. Every rule is scoped under .forms so the shell is unaffected. */
+.forms {
+  --accent: #864db8;
+  --accent-soft: #f1e9f8;
+  --rule: #dbe3de;
+  --muted: #526765;
+  margin-top: 20px;
+  color: #162e2e;
+}
+.forms h1,
+.forms h2,
+.forms h3 {
+  margin: 0;
+}
+.forms input:not([type]),
+.forms input[type='text'],
+.forms textarea,
+.forms select {
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: white;
+  padding: 8px 10px;
+  font: inherit;
+}
+.forms select {
+  width: auto;
+}
+.forms textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+.forms button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.forms button.primary:hover {
+  background: #73409f;
+}
+.forms .plain {
+  border-color: transparent;
+  background: transparent;
+  padding: 6px;
+}
+.forms .plain:hover:not(:disabled) {
+  background: #0000000d;
+}
+.forms-head {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.forms-head small,
+.forms-muted {
+  color: var(--muted);
+}
+.forms-layout {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 18px;
+}
+.forms aside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.forms aside nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.forms-item {
+  flex-direction: column;
+  align-items: flex-start !important;
+  gap: 0 !important;
+  border-color: transparent !important;
+  background: transparent;
+  text-align: left;
+}
+.forms-item[aria-current='true'] {
+  background: var(--accent-soft);
+  border-color: #dccbeb !important;
+}
+.forms-item small {
+  color: var(--muted);
+  font-weight: 450;
+}
+.forms-item-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.forms-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-width: 780px;
+}
+.forms-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.forms-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: #5b2f84;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.forms-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 10px;
+}
+.forms-tabs button {
+  border-radius: 99px;
+  padding: 6px 14px;
+}
+.forms-tabs button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.forms-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: white;
+  padding: 16px 18px;
+  margin: 0;
+  min-width: 0;
+}
+.forms-narrow {
+  max-width: 520px;
+  margin-top: 14px;
+}
+.forms-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.forms-spacer {
+  flex: 1;
+}
+.forms-empty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding: 60px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+.forms-note {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff6e0;
+  font-size: 14px;
+}
+.forms-note button {
+  padding: 3px 10px;
+  margin-left: 6px;
+}
+.forms-builder,
+.forms-fill,
+.forms-results {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.forms-big {
+  font-size: 22px !important;
+  font-weight: 650;
+}
+.forms-question {
+  border-left: 4px solid var(--accent);
+}
+.forms-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.forms-options .forms-row {
+  flex-wrap: nowrap;
+}
+.forms-dot,
+.forms-box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #9aa9a5;
+  border-radius: 50%;
+}
+.forms-box {
+  border-radius: 3px;
+}
+.forms-add {
+  align-self: flex-start;
+  color: var(--accent);
+}
+.forms-preview-line {
+  color: var(--muted);
+  border-bottom: 1px dotted #b8c4c0;
+  padding: 4px 0;
+  max-width: 320px;
+  font-size: 14px;
+}
+.forms-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.forms-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+.forms-fill legend {
+  float: left;
+  width: 100%;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.forms-required,
+.forms-error {
+  color: #b3261e;
+}
+.forms-error {
+  margin: 0;
+  font-size: 14px;
+}
+.forms-invalid {
+  border-color: #e0a29d;
+}
+.forms-problems {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  border-radius: 10px;
+  background: #fdecea;
+  color: #7a1c15;
+}
+.forms-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  background: #f8faf7;
+}
+.forms-bar small {
+  color: var(--muted);
+}
+.forms-total {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.forms-count {
+  font-size: 30px;
+  color: var(--accent);
+  margin-right: 4px;
+}
+.forms-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.forms-bar-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 220px) 1fr 84px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.forms-bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.forms-bar-label em,
+.forms-response em {
+  color: var(--muted);
+  font-size: 12px;
+}
+.forms-bar-track {
+  height: 14px;
+  border-radius: 7px;
+  background: #eef1ef;
+  overflow: hidden;
+}
+.forms-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+  background: var(--accent);
+  transition: width 0.35s ease;
+}
+.forms-bar-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.forms-bar-value small {
+  display: inline;
+  margin-left: 4px;
+  color: var(--muted);
+}
+.forms-texts {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.forms-response summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-weight: 550;
+}
+.forms-response dl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.forms-response dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.forms-response dd {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .forms-layout {
+    grid-template-columns: 1fr;
+  }
+}
