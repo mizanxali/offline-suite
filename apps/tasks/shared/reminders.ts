@@ -1,3 +1,4 @@
+import { notifications, ReminderHandoff } from '@suite/notifications';
 import { zonedTimeToUtc, dueInstant } from './calendar';
 import type { Task } from './schema';
 
@@ -10,6 +11,12 @@ import type { Task } from './schema';
 // on that date in this device's zone. Only reminders still in the future are
 // scheduled: one whose time passed while the app was closed is shown as
 // overdue rather than fired late.
+//
+// On iPhone the same plan is also handed to iOS (`@suite/notifications`), so a
+// reminder arrives while Tasks or the app is closed. While Tasks is open the
+// OS notification stays quiet in the foreground and the in-app banner shows.
+// An in-app timer that fires late after the app was suspended is dropped when
+// iOS already showed that reminder. On web and Mac this is a no-op.
 
 export const ALL_DAY_TIME = '09:00';
 // setTimeout cannot wait longer than 2^31-1 ms. Later reminders are planned
@@ -25,7 +32,12 @@ export function reminderAt(task: Pick<Task, 'due'>, zone: string) {
 }
 
 /** Upcoming reminders within the horizon, soonest first. */
-export function planReminders(tasks: Iterable<Task>, now: number, zone: string, horizon = HORIZON_MS) {
+export function planReminders(
+  tasks: Iterable<Task>,
+  now: number,
+  zone: string,
+  horizon = HORIZON_MS,
+) {
   const out: Reminder[] = [];
   for (const t of tasks) {
     if (t.done || t.deleted || !t.due) continue;
@@ -47,6 +59,14 @@ const realTimers: Timers = {
   now: () => Date.now(),
 };
 
+/** The OS notification for a reminder: its ID changes when the task moves. */
+export const osReminder = (os: ReminderHandoff, r: Reminder) => ({
+  id: os.id(`${r.taskId}@${r.at}`),
+  at: r.at,
+  title: r.title,
+  body: r.allDay ? 'Due today' : 'Due now',
+});
+
 /**
  * Keeps one timer per task in step with the current tasks. `sync` cancels
  * reminders for tasks that were completed, deleted or undated, and replaces
@@ -61,6 +81,7 @@ export class ReminderClock {
     private fire: (r: Reminder) => void,
     private zone: () => string,
     private t: Timers = realTimers,
+    private os = new ReminderHandoff('tasks', notifications),
   ) {}
   /** Currently scheduled reminders, soonest first. */
   scheduled() {
@@ -82,18 +103,27 @@ export class ReminderClock {
       if (this.timers.has(id)) continue;
       const handle = this.t.set(() => {
         this.timers.delete(id);
-        if (!this.stopped) this.fire(reminder);
+        if (this.stopped) return;
+        if (!this.os.active) return this.fire(reminder);
+        void this.os
+          .shownByOs(osReminder(this.os, reminder).id, reminder.at, this.t.now())
+          .then((shown) => {
+            if (!shown && !this.stopped) this.fire(reminder);
+          });
       }, reminder.at - now);
       this.timers.set(id, { reminder, handle });
     }
+    this.os.plan([...plan.values()].map((r) => osReminder(this.os, r)));
     if (this.recheck === undefined)
       this.recheck = this.t.set(() => {
         this.recheck = undefined;
         this.sync(this.last);
       }, RECHECK_MS);
   }
+  /** Stops the in-app timers. On iPhone the OS keeps the reminders, now with foreground banners. */
   stop() {
     this.stopped = true;
+    this.os.release();
     for (const { handle } of this.timers.values()) this.t.clear(handle);
     this.timers.clear();
     if (this.recheck !== undefined) this.t.clear(this.recheck);

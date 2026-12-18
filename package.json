@@ -19,6 +19,7 @@
     "ios:bundle": "npm run bundle -w clients/ios",
     "check": "npm run typecheck && npm test && npm run test:web",
     "ios:registry": "node scripts/ios-registry.mjs",
+    "ios:check": "bash clients/ios/tests/hermes-check.sh",
     "mac:build": "bash clients/macos/build.sh",
     "mac:ui": "bash clients/macos/build.sh --reuse-helper",
     "mac": "open \"clients/macos/build/Offline Suite.app\"",

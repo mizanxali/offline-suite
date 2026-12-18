@@ -62,6 +62,7 @@ import {
   stepTarget,
 } from '../shared/tasks';
 import { syncLabel, useSharedText, useTasks, type Tasks } from '../shared/useTasks';
+import WallPicker from './WallPicker';
 
 const ACCENT = '#1966c6';
 const doc = (id: string) => 'tasks.task.' + id;
@@ -674,8 +675,8 @@ function Details({
   );
 }
 
-// There is no native date picker in the iPhone client yet, so dates are
-// typed as YYYY-MM-DD or picked from the quick chips.
+// Dates and times use the native compact pickers once a task has a due date.
+// Typing YYYY-MM-DD and HH:MM, and the quick chips, still work.
 function DueEditor({
   due,
   zone,
@@ -739,6 +740,16 @@ function DueEditor({
         />
       </View>
       {!!problem && <Text style={s.problem}>{problem}</Text>}
+      {due && (
+        <View style={[s.row, { justifyContent: 'flex-start', gap: 8 }]}>
+          <WallPicker mode="date" label="Pick due date" value={due.date} set={(d) => set({ ...due, date: d })} />
+          {due.time ? (
+            <WallPicker mode="time" label="Pick due time" value={due.time} set={(t) => set({ ...due, time: t })} />
+          ) : (
+            <Chip text="Add time" press={() => set({ ...due, time: '09:00' })} />
+          )}
+        </View>
+      )}
       <View style={[s.row, { justifyContent: 'flex-start', gap: 8, flexWrap: 'wrap' }]}>
         <Chip text="Today" press={() => set({ date: today, time: due?.time ?? null, zone: z })} />
         <Chip text="Tomorrow" press={() => set({ date: addDays(today, 1), time: due?.time ?? null, zone: z })} />

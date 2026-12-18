@@ -187,8 +187,78 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
   }
 }
 
+// Pages save files with `<a download>` on blob URLs (Mail, Drive). WKWebView
+// drops those unless the navigation becomes a WKDownload with a delegate.
+// Files go to ~/Downloads under a name that never replaces an existing file.
+final class Downloads: NSObject, WKDownloadDelegate {
+  var folder: URL? = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+  var finished: ((URL?) -> Void)?
+  private var targets = [ObjectIdentifier: URL]()
+
+  static func safeName(_ suggested: String) -> String {
+    let base = (suggested as NSString).lastPathComponent
+      .components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.controlCharacters))
+      .joined(separator: "-")
+      .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+    return base.isEmpty ? "Download" : String(base.prefix(200))
+  }
+
+  static func unique(_ name: String, in folder: URL, reserved: Set<URL> = []) -> URL {
+    let stem = (name as NSString).deletingPathExtension
+    let ext = (name as NSString).pathExtension
+    var candidate = folder.appendingPathComponent(name)
+    var n = 2
+    while FileManager.default.fileExists(atPath: candidate.path) || reserved.contains(candidate) {
+      let numbered = "\(stem.isEmpty ? "Download" : stem) \(n)"
+      candidate = folder.appendingPathComponent(ext.isEmpty ? numbered : numbered + "." + ext)
+      n += 1
+    }
+    return candidate
+  }
+
+  func download(
+    _ download: WKDownload, decideDestinationUsing response: URLResponse,
+    suggestedFilename: String, completionHandler: @escaping (URL?) -> Void
+  ) {
+    guard let folder else {
+      completionHandler(nil)
+      return
+    }
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    // Skips names taken on disk or by a download still in progress. WebKit fails
+    // rather than overwrite if a file appears at this path meanwhile.
+    let target = Downloads.unique(
+      Downloads.safeName(suggestedFilename), in: folder, reserved: Set(targets.values))
+    targets[ObjectIdentifier(download)] = target
+    completionHandler(target)
+  }
+
+  func downloadDidFinish(_ download: WKDownload) {
+    let target = targets.removeValue(forKey: ObjectIdentifier(download))
+    if let target {
+      // Bounces the Downloads stack in the Dock, as browsers do.
+      DistributedNotificationCenter.default().post(
+        name: .init("com.apple.DownloadFileFinished"), object: target.path)
+    }
+    finished?(target)
+  }
+
+  func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+    let target = targets.removeValue(forKey: ObjectIdentifier(download))
+    if let finished {
+      finished(nil)
+      return
+    }
+    let alert = NSAlert()
+    alert.messageText = "Offline Suite could not save \(target?.lastPathComponent ?? "the file")."
+    alert.informativeText = error.localizedDescription
+    alert.runModal()
+  }
+}
+
 final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
   let bridge = Bridge()
+  let downloads = Downloads()
   let smoke = CommandLine.arguments.contains("--smoke-test")
   var window: NSWindow!
   var web: WKWebView!
@@ -234,6 +304,8 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     configuration.userContentController.addScriptMessageHandler(
       bridge, contentWorld: .page, name: "suite")
     configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    // Slides' audience view calls requestFullscreen.
+    configuration.preferences.isElementFullscreenEnabled = true
     web = WKWebView(frame: .zero, configuration: configuration)
     web.navigationDelegate = self
     web.uiDelegate = self
@@ -245,6 +317,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     window.title = "Offline Suite"
     window.contentMinSize = NSSize(width: 760, height: 560)
     window.isReleasedWhenClosed = false
+    window.collectionBehavior.insert(.fullScreenPrimary)
     window.contentView = web
     window.center()
     if !smoke { window.setFrameAutosaveName("Workspace") }
@@ -256,6 +329,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
         root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
         testRoot = root
+        downloads.folder = root.appendingPathComponent("Downloads", isDirectory: true)
       } else {
         root = try FileManager.default.url(
           for: .applicationSupportDirectory, in: .userDomainMask,
@@ -302,8 +376,19 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     _ view: WKWebView, decidePolicyFor action: WKNavigationAction,
     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
+    if action.shouldPerformDownload, action.sourceFrame.request.url?.host == origin.host,
+      let scheme = action.request.url?.scheme, scheme == "blob" || scheme == "data"
+    {
+      decisionHandler(.download)
+      return
+    }
     decisionHandler(
       action.request.url == origin && action.targetFrame?.isMainFrame == true ? .allow : .cancel)
+  }
+  func webView(
+    _ view: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload
+  ) {
+    download.delegate = downloads
   }
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) { view.reload() }
   func webView(
@@ -326,6 +411,31 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
   }
   func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
     guard smoke else { return }
+    // Two downloads with the same name must land as two files, the second renamed.
+    let expected = "Offline Suite download 🌍"
+    var saved = [URL?]()
+    var page: [String: Any]?
+    func finish() {
+      guard let page, saved.count == 2 else { return }
+      let files = saved.compactMap { $0 }
+      let names = Set(files.map(\.lastPathComponent))
+      let contents = files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+      if page["tiles"] as? Int == 17, page["fullscreen"] as? Bool == true,
+        names == ["smoke check.txt", "smoke check 2.txt"], contents == [expected, expected]
+      {
+        print(
+          "PASS native workspace, SDK save, QR, 17 launcher entries, element full screen and blob downloads without overwrite"
+        )
+        NSApp.terminate(nil)
+      } else {
+        print("Smoke failure", page, names.sorted(), contents.count)
+        exit(1)
+      }
+    }
+    downloads.finished = { url in
+      saved.append(url)
+      finish()
+    }
     view.callAsyncJavaScript(
       """
         async function until(check) {
@@ -346,12 +456,19 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
         await until(()=>button('Create link code'));
         button('Create link code').click();
         await until(()=>document.querySelector('.qr svg'));
-        return document.querySelectorAll('.tile').length;
-      """, arguments: [:], in: nil, in: .page
+        const url=URL.createObjectURL(new Blob([expected],{type:'text/plain'}));
+        for(let i=0;i<2;i++){
+          const a=document.createElement('a');
+          a.href=url; a.download='smoke check.txt';
+          document.body.append(a); a.click(); a.remove();
+          await new Promise(resolve=>setTimeout(resolve,300));
+        }
+        return { tiles: document.querySelectorAll('.tile').length, fullscreen: document.fullscreenEnabled };
+      """, arguments: ["expected": expected], in: nil, in: .page
     ) { result in
-      if case .success(let count as Int) = result, count == 17 {
-        print("PASS native workspace, SDK save, QR and 17 launcher entries")
-        NSApp.terminate(nil)
+      if case .success(let value as [String: Any]) = result {
+        page = value
+        finish()
       } else {
         view.evaluateJavaScript("document.body.innerText.slice(0,400)") { text, _ in
           print("Smoke failure", text ?? "page unavailable")

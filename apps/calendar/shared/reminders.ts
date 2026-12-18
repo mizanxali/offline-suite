@@ -2,7 +2,16 @@
 // holds; nothing about a reminder is synced except the event's `reminder`
 // setting. When an event moves (on this device or another), the next plan
 // has a different key for it, so its old timer is cancelled and a new one set.
+//
+// On iPhone the plan is also handed to iOS (`@suite/notifications`), with the
+// key in the notification ID, so a reminder arrives while Calendar or the app
+// is closed and a moved event cancels the old one. While Calendar is open the
+// OS notification stays quiet in the foreground and the in-app banner shows.
+// An in-app reminder that would fire late, or while the app is in the
+// background, is dropped when iOS already showed it. On web and Mac this is a
+// no-op and the in-app timers are the only path.
 
+import { notifications, ReminderHandoff } from '@suite/notifications';
 import type { CalendarEvent, When } from './schema';
 import { MINUTE_MS, startOfDay, toInstant } from './time';
 
@@ -57,6 +66,25 @@ export function planReminders(events: Iterable<CalendarEvent>, viewZone: string,
   return out.sort((a, b) => a.fireAt - b.fireAt || (a.eventId < b.eventId ? -1 : 1));
 }
 
+/** What iOS shows for a reminder. The ID carries the key, so it changes when the event moves. */
+export function osReminder(os: ReminderHandoff, r: Reminder) {
+  const minutes = Math.round((r.startsAt - r.fireAt) / MINUTE_MS);
+  return {
+    id: os.id(r.key),
+    at: r.fireAt,
+    title: r.title || 'Untitled event',
+    body: r.allDay
+      ? 'All-day event'
+      : minutes <= 0
+        ? 'Starting now'
+        : minutes < 60
+          ? `Starts in ${minutes} min`
+          : minutes % 60
+            ? `Starts in ${Math.floor(minutes / 60)} h ${minutes % 60} min`
+            : `Starts in ${minutes / 60} h`,
+  };
+}
+
 type Timer = unknown;
 export type SchedulerOptions = {
   fire: (r: Reminder, late: boolean) => void;
@@ -65,6 +93,8 @@ export type SchedulerOptions = {
   clearTimer?: (t: Timer) => void;
   /** Longest single timer. Long waits are split so clock changes and sleep are noticed. */
   maxDelay?: number;
+  /** OS notifications for this plan. Defaults to the platform's; a no-op on web and Mac. */
+  os?: ReminderHandoff;
 };
 
 /**
@@ -82,7 +112,9 @@ export class ReminderScheduler {
   private clearTimer: (t: Timer) => void;
   private maxDelay: number;
   private disposed = false;
+  private os: ReminderHandoff;
   constructor(private opts: SchedulerOptions) {
+    this.os = opts.os ?? new ReminderHandoff('calendar', notifications);
     this.now = opts.now ?? Date.now;
     this.setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimer = opts.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
@@ -101,6 +133,7 @@ export class ReminderScheduler {
       if (this.fired.has(r.key) || this.timers.has(r.eventId)) continue;
       this.arm(r);
     }
+    this.os.plan(plan.map((r) => osReminder(this.os, r)));
   }
 
   /** Reminders waiting to fire, soonest first. */
@@ -114,8 +147,10 @@ export class ReminderScheduler {
     return this.fired.has(key);
   }
 
+  /** Stops the in-app timers. On iPhone the OS keeps the reminders, now with foreground banners. */
   dispose() {
     this.disposed = true;
+    this.os.release();
     for (const t of this.timers.values()) this.clearTimer(t.handle);
     this.timers.clear();
   }
@@ -126,7 +161,14 @@ export class ReminderScheduler {
     const wait = r.fireAt - now;
     if (wait <= 0) {
       this.fired.add(r.key);
-      this.opts.fire(r, wait < -MINUTE_MS);
+      const late = wait < -MINUTE_MS;
+      if (!this.os.active) {
+        this.opts.fire(r, late);
+        return;
+      }
+      void this.os.shownByOs(this.os.id(r.key), r.fireAt, now).then((shown) => {
+        if (!shown && !this.disposed) this.opts.fire(r, late);
+      });
       return;
     }
     const handle = this.setTimer(

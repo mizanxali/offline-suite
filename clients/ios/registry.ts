@@ -3,6 +3,18 @@ import type { AppId } from '@suite/contracts';
 import type { AppProps } from '@suite/workspace';
 import type { ComponentType } from 'react';
 export const modules:Partial<Record<AppId,ComponentType<AppProps>>>={
+  calendar: require('../../apps/calendar/ios/index.tsx').default,
+  canvas: require('../../apps/canvas/ios/index.tsx').default,
+  chat: require('../../apps/chat/ios/index.tsx').default,
+  contacts: require('../../apps/contacts/ios/index.tsx').default,
   docs: require('../../apps/docs/ios/index.tsx').default,
+  drive: require('../../apps/drive/ios/index.tsx').default,
+  forms: require('../../apps/forms/ios/index.tsx').default,
   keep: require('../../apps/keep/ios/index.tsx').default,
+  mail: require('../../apps/mail/ios/index.tsx').default,
+  photos: require('../../apps/photos/ios/index.tsx').default,
+  sheets: require('../../apps/sheets/ios/index.tsx').default,
+  sites: require('../../apps/sites/ios/index.tsx').default,
+  slides: require('../../apps/slides/ios/index.tsx').default,
+  tasks: require('../../apps/tasks/ios/index.tsx').default,
 };

@@ -11,7 +11,9 @@
     "preios": "node ../../scripts/ios-registry.mjs"
   },
   "dependencies": {
+    "@notifee/react-native": "^9.1.8",
     "@offline-protocol/mesh-sdk": "file:../../../offline-protocol-sdk/bindings/react-native",
+    "@react-native-community/datetimepicker": "^9.3.1",
     "lucide-react-native": "^0.555.0",
     "react": "19.1.1",
     "react-native": "0.82.1",

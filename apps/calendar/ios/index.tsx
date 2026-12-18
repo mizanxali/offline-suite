@@ -51,6 +51,7 @@ import {
   type DateStr,
 } from '../shared/time';
 import ContactPicker from '../../contacts/ios/ContactPicker';
+import WallPicker from '../../tasks/ios/WallPicker';
 
 const ACCENT = '#d05246';
 const SOFT = '#fbe9e6';
@@ -577,19 +578,20 @@ function EventScreen({
         </View>
         <Field
           label={f.allDay ? 'First day (YYYY-MM-DD)' : 'Date (YYYY-MM-DD)'}
+          picker="date"
           value={f.date}
           set={(v) => setField({ date: v })}
         />
         {f.allDay ? (
-          <Field label="Last day" value={f.lastDate} set={(v) => setField({ lastDate: v })} />
+          <Field label="Last day" picker="date" value={f.lastDate} set={(v) => setField({ lastDate: v })} />
         ) : (
           <>
             <View style={s.row}>
               <View style={{ flex: 1 }}>
-                <Field label="Starts (HH:MM)" value={f.start} set={(v) => setField({ start: v })} />
+                <Field label="Starts (HH:MM)" picker="time" value={f.start} set={(v) => setField({ start: v })} />
               </View>
               <View style={{ flex: 1 }}>
-                <Field label="Ends" value={f.end} set={(v) => setField({ end: v })} />
+                <Field label="Ends" picker="time" value={f.end} set={(v) => setField({ end: v })} />
               </View>
             </View>
             <Text style={s.small}>Time zone</Text>
@@ -753,24 +755,37 @@ function Field({
   value,
   set,
   done,
+  picker,
 }: {
   label: string;
   value: string;
   set: (v: string) => void;
   done?: () => void;
+  /** Adds a native compact picker beside the typed field, which stays as the fallback. */
+  picker?: 'date' | 'time';
 }) {
+  const input = (
+    <TextInput
+      style={[s.input, picker && { flex: 1 }]}
+      value={value}
+      onChangeText={set}
+      onEndEditing={done}
+      autoCapitalize="none"
+      autoCorrect={false}
+      accessibilityLabel={label}
+    />
+  );
   return (
     <View style={{ gap: 4 }}>
       <Text style={s.small}>{label}</Text>
-      <TextInput
-        style={s.input}
-        value={value}
-        onChangeText={set}
-        onEndEditing={done}
-        autoCapitalize="none"
-        autoCorrect={false}
-        accessibilityLabel={label}
-      />
+      {picker ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {input}
+          <WallPicker mode={picker} label={'Pick ' + label} value={value} set={set} />
+        </View>
+      ) : (
+        input
+      )}
     </View>
   );
 }
