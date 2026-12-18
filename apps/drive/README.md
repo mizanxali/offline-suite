@@ -12,12 +12,14 @@ Folders and files with drag-and-drop import, rename, move, trash, download, prev
 | `shared/drive.ts` | Portable operations: import, new folder, rename, move, trash, delete forever, new version, restore, resolve conflict, keep as copy, holders, keep on device, `asset.selected` |
 | `shared/tree.ts` | Folder tree from parent IDs, loop and orphan repair, breadcrumbs, move targets |
 | `shared/transfers.ts` | Availability states, downloads with timeouts and reasons, verified reads |
-| `shared/bytes.ts` | Portable SHA-256 (WebCrypto or pure JS for Hermes), content sniffing, UTF-8, sizes |
+| `shared/bytes.ts` | Content sniffing and MIME guesses. Re-exports SHA-256, UTF-8 and sizes from the shared `@suite/workspace/bytes` |
 | `shared/useDrive.ts` | React hook for both screens (React only, no DOM or React Native imports) |
+| `shared/export.ts` | Read-only producer interface for other apps and the shell's picker: `listDriveAssets`, `readDriveAsset`, `driveAssetFor` |
 | `web/index.tsx`, `web/drive.css` | macOS and web screen. All CSS is scoped under `.drive` |
 | `ios/index.tsx` | React Native iPhone screen |
 | `tests/model.test.ts` | In-memory fixture and pure logic tests |
 | `tests/sync.test.ts` | Real SDK replica tests in Node |
+| `tests/export.test.ts` | The export against entries made by Drive's own code (fixture), and availability on a device without the bytes (real SDK replicas) |
 | `tests/browser.mjs` | Real SDK in Chromium, two profiles, against the dev server |
 
 ## Run
@@ -68,7 +70,11 @@ One document per folder or file, `drive.entry.<id>`, built with `documentId('dri
 
 ## Drive → other apps (`asset.selected`)
 
-**Use in another app** publishes `{ v: 1, type: 'asset.selected', asset: { hash, size, mime, name, holder } }` with `workspace.publish`. `holder` is this device when it has the bytes, otherwise a device that reported holding them. A consumer requests the bytes with `workspace.files.request(holder, hash, size)` and waits for `asset_saved`. The event is in-process and transient. Nothing consumes it yet.
+**Use in another app** publishes `{ v: 1, type: 'asset.selected', asset: { hash, size, mime, name, holder } }` with `workspace.publish`. `holder` is this device when it has the bytes, otherwise a device that reported holding them. A consumer requests the bytes with `workspace.files.request(holder, hash, size)` and waits for `asset_saved`. The event is in-process and transient.
+
+**Read-only export (`shared/export.ts`).** Like Contacts' `export.ts`, it lets other apps list Drive files without writing or creating Drive documents (tested). `listDriveAssets(data, space, net, { accept? })` returns each file's current version as an `Asset` with its folder path, the devices that reported holding it and `claimedHere`, sorted by last edit. Trashed files and files in trashed folders are left out. `claimedHere` is a holder record, not proof. The shell's picker reads this device's cache before it says "On this device", then sets the holder with `driveAssetFor`.
+
+**Picking from another app.** Mail, Slides and Sites call `pickAsset` from `@suite/workspace/pick`. The shell lists Drive files through this export in a picker over the open app and answers with `asset.picked` (see [Shared API](../../DEVELOPMENT.md#shared-api)). This replaces Mail's direct reads of `drive.entry.*`.
 
 ## Screens
 
@@ -84,11 +90,11 @@ No new packages. The screens use packages the clients already install: `react`, 
 
 ## Integration needs
 
-1. **iPhone Info.plist (clients/ios):** add `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` (both `true`) so `Documents/Drive Import` appears in Files → On My iPhone → Offline Suite. Without them the folder exists but people cannot put files in it.
+1. **Done** (integration session D). **iPhone Info.plist (clients/ios):** add `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` (both `true`) so `Documents/Drive Import` appears in Files → On My iPhone → Offline Suite. Without them the folder exists but people cannot put files in it.
 2. **iPhone document picker (optional dependency):** `@react-native-documents/picker` (or `react-native-document-picker`) would let Import choose any file from Files or iCloud Drive directly. It needs `npm run ios:pods`.
 3. **In-app PDF preview on iPhone (optional dependency):** `react-native-webview` or a small QuickLook native module would show PDFs inside Drive instead of through the share sheet.
-4. **Mac app downloads:** **Save a copy** on the web uses an `<a download>` on a blob URL. WKWebView ignores that unless the Swift host implements `WKDownloadDelegate` (or exposes a save panel bridge). PDF preview in an iframe with a blob URL also needs checking in the Mac app's WKWebView.
-5. **Shared file cache:** `workspace.files` has no `has(hash)`, `delete(hash)` or eviction. Drive keeps a session-level "local" set and trusts its own `holders` claim, then verifies on open. It withdraws the claim if the bytes turn out to be missing. Delete forever does not free cached bytes. A `has` and a `delete` (reference-counted with Photos) would make availability exact and let **Keep on this device** turn off meaningfully.
+4. **Mac app downloads:** **Done for downloads** (integration session D): the Swift host implements `WKDownloadDelegate` and saves to `~/Downloads` without overwriting, numbering a taken name such as `report 2.pdf`. **Still open:** the Mac page's CSP has `frame-src 'none'` and the host cancels subframe navigations, so a blob-URL PDF iframe will not load in the Mac app. That needs a host decision (allow `blob:` frames from the app origin). **Save a copy** on the web uses an `<a download>` on a blob URL. WKWebView ignores that unless the Swift host implements `WKDownloadDelegate` (or exposes a save panel bridge). PDF preview in an iframe with a blob URL also needs checking in the Mac app's WKWebView.
+5. **Shared file cache:** `workspace.files` has no `has(hash)`, `delete(hash)` or eviction. Drive keeps a session-level "local" set and trusts its own `holders` claim, then verifies on open. It withdraws the claim if the bytes turn out to be missing. Delete forever does not free cached bytes. A `has` and a `delete` (reference-counted with Photos) would make availability exact and let **Keep on this device** turn off meaningfully. **Done** (integration session B): `workspace.files.has(hash)` checks the cache without reading the bytes and `workspace.files.evict(hash)` drops them from this device only, on web (OPFS), iPhone (react-native-fs), Mac (`engine.py` RPC with the same key check as read and write), the replicas and the fixture. Adopting them in this app is still to do. Reference counting with Photos is the apps' to do: evict only when neither app's records still want the bytes here.
 6. **Large files over a direct session:** files over 1 MiB use `fetchAttachment` to the holder's 1:1 space. It works between Node replicas (3 MiB tested). On real devices the integration session should confirm the direct session exists before fetching, as DEVELOPMENT.md notes, and test a larger file between the Mac and iPhone separately.
 7. **Document budget:** each folder and file is one SDK document, and removals keep their names. Large trees count against the space's document ceiling.
 

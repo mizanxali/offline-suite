@@ -13,10 +13,12 @@ Capture or import photos, browse a gallery, mark favorites, and organize albums 
 | `shared/availability.ts` | Pure transfer state machine and availability derivation (local, from a peer, transferring, unavailable) |
 | `shared/library.ts` | `PhotoLibrary` controller: loads records, follows `data_changed`, auto-fetches thumbnails, fetches originals on demand, retry, keep, holder records, thumbnail backfill. No React, DOM or React Native imports |
 | `shared/usePhotos.ts` | React hooks shared by both screens (`useLibrary`, `useImageSource`) plus labels |
+| `shared/export.ts` | Read-only producer interface for other apps and the shell's picker: `listPhotoAssets`, `listPhotoAlbums`, `readPhotoAsset`, `photoAssetFor` |
 | `web/index.tsx`, `web/photos.css`, `web/thumbnail.ts` | macOS and web screen. Thumbnails use `createImageBitmap` and a canvas. CSS is scoped under `.photos` |
 | `ios/index.tsx` | React Native iPhone screen with camera capture |
 | `tests/model.test.ts` | In-memory fixture and pure state machine tests |
 | `tests/sync.test.ts` | Real SDK replica tests in Node |
+| `tests/export.test.ts` | The export against photos and albums made by Photos' own code (fixture), and availability on a device without the original (real SDK replicas) |
 | `tests/browser.mjs`, `tests/harness/` | Real SDK in Chromium with two profiles. The harness mounts the web view while the shell's dev server does not list Photos yet |
 
 ## Run
@@ -82,7 +84,11 @@ The transfer machine is `idle → requesting → done | failed`. A refusal (`dat
 
 ## Photos → other apps
 
-**Use in another app** publishes `{ v: 1, type: 'asset.selected', asset }` with `workspace.publish`. The asset contains the original's `hash`, `size`, `mime`, display `name` and `holder`. The holder is this device when it has the bytes, otherwise the best linked holder (nearby first). The event is in-process and transient. Docs, Slides, Mail and Sites need to consume it. Photos never writes Drive's documents. The two apps share bytes only through the content-hash cache.
+**Use in another app** publishes `{ v: 1, type: 'asset.selected', asset }` with `workspace.publish`. The asset contains the original's `hash`, `size`, `mime`, display `name` and `holder`. The holder is this device when it has the bytes, otherwise the best linked holder (nearby first). The event is in-process and transient. Photos never writes Drive's documents.
+
+**Read-only export (`shared/export.ts`).** Like Contacts' `export.ts`, it lets other apps list photos without writing or creating Photos documents (tested). `listPhotoAssets(data, space, net, { accept?, album? })` returns each photo's original (never the thumbnail) as an `Asset`, in gallery order, with album names, the thumbnail reference for previews, the devices that reported holding the original and `claimedHere`. Trashed photos and trashed albums are left out. `claimedHere` is a holder record, not proof. The shell's picker reads this device's cache before it says "On this device", then sets the holder with `photoAssetFor`.
+
+**Picking from another app.** Mail, Slides and Sites call `pickAsset` from `@suite/workspace/pick`. The shell lists photos through this export in a picker over the open app and answers with `asset.picked`. This replaces Mail's direct reads of `photos.photo.*`. The two apps share bytes only through the content-hash cache.
 
 ## Dependencies and permissions
 
@@ -98,8 +104,8 @@ No new packages. The screens use packages the clients already install: `react`, 
 3. **iPhone thumbnails need a native image library.** The iOS client has no resizer, so phone captures over 256 KiB have no preview until a Mac or browser opens the original and backfills one. Add one of `@bam.tech/react-native-image-resizer` or `@react-native-community/image-editor` (CocoaPods + rebuild), then pass a `makeThumbnail` in `ios/index.tsx` (`options`). The shared code already accepts it.
 4. **Import from the iPhone photo library** needs a picker (`react-native-image-picker` or a PHPicker module) and `NSPhotoLibraryUsageDescription`. Today the iPhone can only capture. Saving downloaded photos to the camera roll would also need `NSPhotoLibraryAddUsageDescription`.
 5. **HEIC.** iPhone camera-kit captures are JPEG. HEIC files imported in Chromium cannot be decoded, so they get no generated thumbnail and show "No preview yet" until a WKWebView/Safari device backfills one. Show the original only where the platform decodes it.
-6. **Large originals.** Fetches above 1 MiB use `fetchAttachment` over a direct 1:1 session. This works in the replicas, but it is untested between the Python Mac helper and the iPhone, or the browser and the iPhone. Shared API wish: an existence check (`files.has(hash)`) that does not read a whole file, and a way to evict cached bytes so **Keep on this device** can also mean "free space on the others".
-7. **Consumers of `asset.selected`** (Docs, Slides, Mail, Sites) are not built here.
+6. **Large originals.** Fetches above 1 MiB use `fetchAttachment` over a direct 1:1 session. This works in the replicas, but it is untested between the Python Mac helper and the iPhone, or the browser and the iPhone. Shared API wish: an existence check (`files.has(hash)`) that does not read a whole file, and a way to evict cached bytes so **Keep on this device** can also mean "free space on the others". **Done** (integration session B): `workspace.files.has(hash)` checks the cache without reading the bytes and `workspace.files.evict(hash)` drops them from this device only, on web (OPFS), iPhone (react-native-fs), Mac (`engine.py` RPC with the same key check as read and write), the replicas and the fixture. Adopting them in this app is still to do.
+7. ~~**Consumers of `asset.selected`**~~ **Done for Slides, Mail and Sites** (integration session C) through `pickAsset` and the shell's picker, which reads this app's `export.ts`. Docs does not use it yet. The picker shows a file icon, not the thumbnail.
 
 ## Test results
 

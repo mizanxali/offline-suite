@@ -79,6 +79,7 @@ Invitations go to other people's devices with `workspace.send` (encrypted, retri
 - **Revisions** are the organizer's send time in ms. A stale or replayed invitation is ignored (tested), and a replayed reply changes nothing.
 - **Reschedule.** An update replaces the invitation and sets `replyTo` to the device that sent it. A guest who already answered automatically re-sends that answer for the new revision, so the organizer sees that they saw the new time (tested: the phone moves the event while the guest is offline, the update is delivered on reconnect, and the re-sent reply reaches the phone and then the Mac).
 - **Delivery** states (`sending`, `queued`, `delivered`, `failed`, `skipped`) are stored per guest from `message_deferred`, `message_delivered` and `message_failed` (tested: `delivered`). The message-ID map lives in memory, so after a restart a state stays at its last stored value.
+- **Closed Calendar (workspace inbox).** `useCalendar` reads Calendar's packets through `workspace.onMessage('calendar', …, CALENDAR_INBOX)` (`shared/schema.ts`), so it sees only `{app: 'calendar'}` messages. The workspace saves Calendar's opt-in (`inboxPolicies.calendar` in `@suite/contracts`) when it opens, so even before Calendar is first opened on a device, an `invite` or `rsvp` that reaches the device while Calendar is closed is held there (up to 200 messages and 512 KiB, oldest dropped first) and handled when Calendar opens. The held copy is removed once it is stored. Revisions and tokens still make a replayed or duplicated message harmless.
 - **Own devices.** Calendar refuses to add one of your own linked devices as a guest, and ignores invitations from them, because they already share the event.
 - **Examples.** Guests added from the labelled example contacts are recorded but marked `skipped` and never sent anything.
 
@@ -87,7 +88,7 @@ Invitations go to other people's devices with `workspace.send` (encrypted, retri
 Local to each device and never written to the workspace, except the event's `reminder` setting. A timed event reminds `reminder` minutes before its start instant. An all-day event reminds relative to 09:00 on its first day in the viewer's zone. `ReminderScheduler` keeps one timer per event, keyed by event ID and fire time. When an event moves on any device, the next plan has a new key, so the old timer is cancelled and a new one is armed (tested with a fake clock and with real replicas). Long waits are split into timers of at most 6 hours. A reminder whose time passed while Calendar was closed fires once, marked late, if the event has not started yet. Cancelled events and "No reminder" clear the timer.
 
 - **Web/macOS:** an in-app banner, plus a browser notification after **Allow system notifications** where the Notification API exists. WKWebView in the Mac app may not provide it, and the banner still works.
-- **iPhone:** an in-app banner while Calendar is open. Background notifications need a native module (see Integration needs).
+- **iPhone:** `ReminderScheduler` also hands its plan to iOS through `@suite/notifications` (Notifee, added by integration session D), so reminders arrive while Calendar or the whole app is closed. The notification ID is `calendar.<key>`, where the key carries the fire time, so a moved or cancelled event replaces the old notification the next time Calendar plans. `useCalendar` plans only after the first load, so an empty initial plan never clears the phone's notifications. While Calendar is open, the OS notification is quiet in the foreground and the in-app banner shows. On closing, the plan is rescheduled with foreground banners. A late or background in-app reminder (including the "missed" one at launch) is dropped when iOS already showed it, and is still shown when iOS never had it, for example for an event that arrived from another device while the app was closed. Permission is asked the first time there is a reminder to schedule. Only the 24 soonest reminders go to iOS.
 
 ## Tasks → Calendar (consumer)
 
@@ -113,13 +114,13 @@ Calendar reads cards through Offline Contacts' read-only interface, `apps/contac
 
 ## Dependencies
 
-No new packages. The screens use what the clients already install: `react`, `react-native`, `lucide-react` (web) and `lucide-react-native` (iPhone), plus `@suite/workspace`, `@suite/ui` and `@suite/contracts`. Calendar imports these files from other apps, read-only:
+The screens use what the clients install: `react`, `react-native`, `lucide-react` (web) and `lucide-react-native` (iPhone), plus `@suite/workspace`, `@suite/ui`, `@suite/contracts` and `@suite/notifications` (`shared/reminders.ts`). The iPhone form's compact date and time pickers come from `@react-native-community/datetimepicker` through `apps/tasks/ios/WallPicker.tsx`, added by integration session D. The typed fields remain. Calendar imports these files from other apps, read-only:
 
 - `apps/tasks/shared/calendar.ts` (screens and `shared/`). Tests also use `apps/tasks/shared/tasks.ts`.
 - `apps/contacts/shared/export.ts` and `apps/contacts/shared/schema.ts` (`shared/`). Tests also use `apps/contacts/shared/contacts.ts`.
 - `apps/contacts/web/ContactPicker.tsx` (web) and `apps/contacts/ios/ContactPicker.tsx` (iPhone), which bring in Contacts' `usePicker`, `useContacts` and `contacts.css`.
 
-No new permissions are needed. The optional web reminder uses the browser's Notification permission.
+iPhone reminders use the notification permission, asked once. The optional web reminder uses the browser's Notification permission.
 
 ## Test results
 
@@ -145,7 +146,7 @@ Run on 2026-12-18 on macOS (Apple Silicon), Node 24.18.1, suite commit `811f130`
   - **Contacts → Calendar with real Contacts cards:** distinguishable same-named cards, a card with two addresses, a card without one, a hand-off replaced by the card, trash removes it.
   - Example records show only when empty.
 
-**Real SDK in Node** (`createReplicas`: the web binding's WebAssembly engine behind real `Workspace`s over in-memory links). `sync.test.ts`: 5/5 pass.
+**Real SDK in Node** (`createReplicas`: the web binding's WebAssembly engine behind real `Workspace`s over in-memory links). `sync.test.ts`: 5/5 pass. After the workspace inbox was adopted (integration session A, same day, suite commit `25b52b7` plus uncommitted work), the test helper `attach` wires messages through `onMessage` as the screen does. There are 6 tests, and the whole suite gives **23/23 pass**.
 
 - **First demo:**
   - The Mac creates a New York event with a 10-minute reminder. The phone, viewing in London, sees it at 20:00, then moves it to the next day at 11:30 New York time.
@@ -161,6 +162,9 @@ Run on 2026-12-18 on macOS (Apple Silicon), Node 24.18.1, suite commit `811f130`
   - The guest accepts. The reply lands on the Mac and reaches the phone through the space.
   - The phone moves the event while the guest is offline. The update queues, arrives on reconnect and sets `replyTo` to the phone. The guest's existing answer is re-sent automatically and reaches the phone and the Mac.
   - The guest changes to "Not going". A stale invitation replay and a forged reply with a wrong token are both ignored.
+- **Closed Calendars (workspace inbox):**
+  - The guest opened Calendar once, then closed it. The Mac invites and sees `delivered`, then closes Calendar. The guest's device holds the invitation without storing it. The guest's Calendar opens alone, stores it and accepts.
+  - The Mac's Calendar was closed, so its device held the reply. When the Mac's Calendar opens alone, the response is `accepted` and the inbox is empty. The two Calendars were never open at the same time.
 - **Tasks from another device:**
   - The phone's real Tasks code creates a task and moves its due date offline. After reconnecting, the Mac's view has one entry on the new date, equal to a fresh rebuild. Calendar wrote no documents.
 
@@ -171,9 +175,10 @@ Run on 2026-12-18 on macOS (Apple Silicon), Node 24.18.1, suite commit `811f130`
 ## Integration needs
 
 - **Integration session:** run `npm run mac:ui`, `npm run ios:registry` and an iOS build to include Calendar. Run the first demo on the MacBook and a physical iPhone (move on iPhone, check the Mac's time and reminder line), and the RSVP flow with a separate attendee profile. Render-check both screens, especially the iPhone day view's nested `ScrollView`, typed date and time fields, and the embedded `ContactPicker`.
-- **Workspace (important for invitations):** `message_received` reaches only listeners that are subscribed at that moment. An invitation or RSVP that arrives while Calendar is not open is lost. Calendar mitigates this: the organizer can **Send update to guests**, and a guest re-sends their answer whenever an update arrives. A durable fix belongs in `packages/workspace`. Either buffer or persist incoming messages per app (by the `app` field in the payload) until that app mounts, or let apps register background handlers at startup. Chat, Mail and Meet need the same.
-- **iPhone background reminders:** a local-notification native module in `clients/ios` (Tasks asked for the same), such as `@notifee/react-native`, plus notification permission. `ReminderScheduler`'s plan can drive OS notifications directly. Today reminders show only while Calendar is open.
-- **Hermes:** zone conversion needs `Intl.DateTimeFormat` with `timeZone` and `formatToParts`. Verify on device. Without them, `isZone` rejects zones and timed events cannot be created.
+- [x] **Workspace (important for invitations):** done (integration session A) with the workspace inbox. Invitations and replies that arrive while Calendar is closed are held on the device and handled when it opens (see [Invitations and RSVPs](#invitations-and-rsvps-peer-messages)). **Send update to guests** and the automatic re-sent answer remain the fallback for a device where Calendar has never been opened. Verified on real replicas only (`tests/sync.test.ts`, "closed Calendars", and the root `tests/inbox.test.ts`). Background handlers were evaluated and not built (DEVELOPMENT.md).
+- ~~**iPhone background reminders.**~~ **Done** (integration session D): see [Reminders](#reminders). `tests/notifications.test.ts` (in-memory, fake notifier) covers a moved event replacing its notification and a missed reminder that iOS showed not repeating, while one iOS never had still shows. Notifee's scheduling was exercised in the iPhone 17 simulator with `npm run ios:check`. No notification was observed firing on a device yet.
+- ~~**Hermes.**~~ **Verified** in the iPhone 17 simulator (iOS 26.5, Hermes for RN 0.82.1, integration session D, `npm run ios:check`): `Intl.DateTimeFormat` with `timeZone`, `hourCycle: 'h23'` and `formatToParts` works. `toInstant`, `wallIn` and `offsetMinutes` gave the same results as Node for London, New York (spring gap and repeated hour), Kolkata, Auckland and Tokyo. `isZone` rejects an unknown zone.
+- **Date and time pickers (iPhone):** done, as above. Not yet seen inside the Calendar screen. Check that "Starts" and "Ends" with their pickers fit side by side.
 - **Cross-app imports:** Calendar imports Tasks' and Contacts' interface files and pickers directly from `apps/tasks` and `apps/contacts`, as those sessions intend. If the interfaces should be stable across refactors, consider moving them into `packages/contracts` or a shared package later.
 - **Contracts:** no change is required. Calendar agrees with Tasks' optional request to document the `tasks.due` `due` format on the type in `packages/contracts`. Calendar does not need email on `contacts.selected`.
 
@@ -183,5 +188,5 @@ Run on 2026-12-18 on macOS (Apple Silicon), Node 24.18.1, suite commit `811f130`
 - Delivery states are tracked in memory per session. After a restart, an in-flight `sending` stays until the next send.
 - Concurrent edits to one field (title, location, time) keep one device's value (last writer wins). Only notes merge per character.
 - Invitations carry title, time, location and cancellation, not notes or the guest list.
-- A message arriving while Calendar is closed is lost (see Integration needs).
+- An invitation or reply that reaches a device where Calendar has never been opened is lost there. That device has no inbox opt-in. Once Calendar has opened there, messages that arrive while it is closed are held.
 - Missed reminders are not remembered across restarts. A late reminder can show again after a relaunch if its event has not started.

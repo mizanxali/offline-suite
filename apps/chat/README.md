@@ -70,7 +70,9 @@ A message packet carries a stable ID chosen by the sender, the text, the sender'
 
 States only move forward. A failure counts only against the latest attempt and only while the message is still `queued`. A group message shows its least advanced recipient. Hovering shows each recipient's state on the web.
 
-**Why two acknowledgements.** The launcher mounts Chat only while it is open. A message that reaches a device while Chat is closed is acknowledged by the SDK but stored nowhere. Chat therefore keeps resending anything without an app receipt:
+**Messages while Chat is closed.** The launcher mounts Chat only while it is open. Chat reads its packets through the workspace inbox: `workspace.onMessage('chat', …, CHAT_INBOX)` (`shared/protocol.ts`). The workspace saves Chat's opt-in (`inboxPolicies.chat` in `@suite/contracts`) when it opens, so even before Chat is first opened on a device, a `chat.message` or `chat.receipt` that reaches the device while Chat is closed is held there (up to 500 packets and 1 MiB, oldest dropped first) and replayed into the transcript, in arrival order, when Chat opens. The held copy is removed only after the transcript write finishes. A replayed message does not trigger the "their Chat is open" resend. Typing and hello are live only and never held. Chat sees only `{app: 'chat'}` packets, so it no longer parses other apps' messages.
+
+**Why two acknowledgements.** The inbox cannot cover every case. A device where Chat has never been opened has no opt-in, the inbox bound can drop old packets, and a crash can lose a packet in flight. Chat therefore still keeps resending anything without an app receipt:
 - at once (at least 1.5 s after the previous attempt) when that peer's Chat sends `chat.hello` (sent ephemerally to known and nearby peers when Chat opens) or a message
 - when the peer is rediscovered (`neighbor_discovered`), once its backoff has passed
 - on a timer, only to peers in reach, with backoff from 20 s doubling to 10 minutes
@@ -99,16 +101,17 @@ No new packages. Web uses `react` and `lucide-react`. iPhone uses `react-native`
 
 ## Test results
 
-Run on 2026-12-18 with suite commit `811f130` (plus uncommitted work from parallel sessions) and SDK checkout `11afca84`. The full set of 18 was run three times in a row with no failures.
+Run on 2026-12-18 with suite commit `811f130` (plus uncommitted work from parallel sessions) and SDK checkout `11afca84`. The full set of 18 was run three times in a row with no failures. After the workspace inbox was adopted (integration session A, same day, suite commit `25b52b7` plus uncommitted work), the set is 20 tests: **20/20 pass**.
 
-**Pure logic and in-memory fixture** (`createTestWorkspace` per person, joined by the `Bus` model in `tests/helpers.ts`, with no real networking, encryption or SDK retries): **14/14 pass** in `tests/chat.test.ts`.
+**Pure logic and in-memory fixture** (`createTestWorkspace` per person, joined by the `Bus` model in `tests/helpers.ts`, with no real networking, encryption or SDK retries. Each fixture peer feeds a real `Inbox` from `@suite/workspace/inbox`): **15/15 pass** in `tests/chat.test.ts`.
 - `parsePacket` accepts the four packet types and rejects 21 malformed or foreign packets (Canvas previews, wrong version, bad IDs, empty or 4001-character text, bad clocks, bad groups, oversized).
 - Records round-trip. IDs are unique and sort in creation order. Lamport order beats wall clocks. Delivery states only move forward.
 - Labels tell apart two people with the same name. Unknown senders show an address. `contacts.selected` events are validated.
 - First demo: one copy arrives, `delivered`, then `read` after the receiver opens the conversation.
 - Dedupe: every packet delivered three times stores once. With receipts lost, the message stays `sent`. A retry stores nothing new and reaches `delivered`.
 - Offline both ways: queued, then delivered on reconnect, with the same order on both sides.
-- A message that reached the device while Chat was closed is resent when Chat opens (hello) and stored once.
+- A message that reached the device while Chat was closed is held by the workspace inbox and stored once when Chat opens. The hello-triggered resend is deduped.
+- Alice closes Chat before Bob opens his. Bob's Chat gets the held message, and Alice's inbox holds his receipt until her Chat opens and shows `delivered`.
 - A packet lost in transit is resent on the timer after its backoff, and not before.
 - Typing shows and is throttled. It expires, and it clears on a message, on a lost link and on an empty draft.
 - Restart: 150 messages roll into two batches. The transcript, read state, unread count and names reload, and the Lamport clock continues.
@@ -117,10 +120,11 @@ Run on 2026-12-18 with suite commit `811f130` (plus uncommitted work from parall
 - Ignored: other apps' packets, plain text, packets from itself and group packets that do not list the receiver.
 - Contacts cards seeded with Contacts' `createContact` name an incoming sender (with contact ID). A second card with the same name stays a separate, differently labelled chat. A `saveContact` rename reaches the conversation through `data_changed`.
 
-**Real SDK in Node** (`createReplicas`: the engine's WebAssembly build behind real `Workspace`s, with in-memory links). Three replicas: Alice's Mac and Alice's phone, linked into one personal space, and Bob, a separate person with his own space. **4/4 pass** in `tests/sync.test.ts`.
+**Real SDK in Node** (`createReplicas`: the engine's WebAssembly build behind real `Workspace`s, with in-memory links). Three replicas: Alice's Mac and Alice's phone, linked into one personal space, and Bob, a separate person with his own space. **5/5 pass** in `tests/sync.test.ts`.
 - **First demo:** Mac → Bob. Bob's `message_received` is `encrypted: true` from Alice's address. Bob stores one copy, the Mac reaches `delivered`, then `read`. Bob's typing shows on the Mac. Cutting Bob's link clears it within 2 s, although its expiry was set to 60 s. After 500 ms there is still one copy. Alice's linked phone holds no chat documents, and none are in the personal space.
 - **Offline:** with Bob cut off, two Mac messages and one Bob message stay `queued`. After reconnecting, all three reach `delivered`. Both transcripts hold four messages in the same order.
-- **Dedupe:** the same chat packet sent again as two new SDK messages is stored once. With Bob's Chat closed, a message reaches `sent` (device acknowledgement) and stays there. Reopening Bob's Chat triggers the resend: `delivered`, one copy.
+- **Dedupe:** the same chat packet sent again as two new SDK messages is stored once. With Bob's Chat closed, a message reaches `sent` (device acknowledgement) and stays there. Reopening Bob's Chat replays the held copy and triggers a resend: `delivered`, one copy.
+- **Closed apps (workspace inbox, durable):** Bob opened Chat once and closed it. The Mac sends while Bob's Chat is closed, reaches `sent`, then closes its Chat. Bob's device holds the message and keeps it across a restart. Bob's Chat then opens alone, shows the message once and marks it read. Alice's Chat was closed throughout, so her device held both receipts. Her Chat then opens alone and shows `read`, and both inboxes are empty. The two Chats were never open at the same time.
 - **Durable restart:** a message queued while Bob is away survives a restart of the Mac. The transcript, states and names reload, and the message is delivered once after reconnecting. Bob restarts with both messages and two unread. Marking them read sends read receipts across both restarts.
 
 **Browser, web client** (`tests/browser.mjs`): **not run.** The shared `npm run dev` server was already running (started by another session) and still shows "This app is planned" for Chat. Its `import.meta.glob` did not pick up `apps/chat/web/index.tsx`, even after re-adding the file and then the whole `web/` directory. This session may not restart the shared server. The script covers: two unlinked profiles, start a chat by address, one copy received from "Unknown sender", Read, typing shown then cleared, a quoted reply, no duplicates, and a reload keeping the transcript.
@@ -132,9 +136,9 @@ Run on 2026-12-18 with suite commit `811f130` (plus uncommitted work from parall
 ## Integration needs
 
 - [ ] **Integration session:** restart the shared dev server (or re-glob) so Chat loads, then run `node apps/chat/tests/browser.mjs` and record the result here. Run `npm run mac:ui` and `npm run ios:registry` plus an iOS build, then the first demo between a Mac and an iPhone **that are not linked to each other** (two people), or between a Mac and a second Mac profile.
-- [ ] **Messages while Chat is closed (requested contract):** `message_received` is delivered once, to whatever is listening, and the launcher unmounts Chat when it closes. Chat recovers through resends (above), so nothing is lost, but delivery waits until both Chats are open together. A host-level inbox would deliver straight away: a small registry in `@suite/workspace` where an app registers a background handler or app tag at startup, and the host buffers matching messages durably until the app drains them. The same applies to Mail. An app tag in the SDK's per-send `app_label`, or a shared routing helper, would also stop each app parsing every other app's messages (Canvas notes the same).
-- [ ] **Cold contact on every client:** chatting with someone who is not a linked device needs the SDK to establish a 1:1 session with a stranger. This worked in the Node replicas (`coldContact: true` in `replicas.ts`). Check that the browser (`OfflineNode.start` options), the Mac's Python engine and the iPhone SDK allow it in their default configuration.
-- [ ] **Live link status:** `nearby` comes from discovery. Chat uses it for "in reach", to limit timer resends and to send hellos. A per-peer "secure session up" signal from the workspace would be more exact.
+- [x] **Messages while Chat is closed:** done with `workspace.onMessage` and the workspace inbox (see [Messages while Chat is closed](#delivery-states) and DEVELOPMENT.md, "Messages between people and closed apps"). Held packets live in the device-local space `workspace.local` and survive restarts. Chat receives only `{app: 'chat'}` packets. Resends remain the fallback for a host without the opt-in. Verified with real replicas (`tests/sync.test.ts`, "closed apps") and the root `tests/inbox.test.ts`. Not verified on the browser, Mac or iPhone clients. They share the same SDK document store, so no native code is involved. Background handlers were evaluated and not built (see DEVELOPMENT.md).
+- [x] **Cold contact on every client:** no change needed. A 1:1 session with a stranger comes from automatic key exchange on a direct link (`auto_key_exchange`). That is on by default in the browser's `OfflineNode.start` (the same engine as the replicas) and in the iPhone SDK, and set explicitly in `clients/macos/engine.py`. `coldContact` is a Nostr relay option. It has no effect in the replicas and is not needed offline. A stranger must share a direct link: the same Wi-Fi, the same browser origin or a WebRTC dial code. Checked from the SDK source. Not run between two physical devices.
+- [x] **Live link status:** investigated. No exposed signal, because the SDK has no reliable cross-platform "session up" event (DEVELOPMENT.md, "Live links"). On the web and in the replicas, `nearby` already means a link that proved its address. On the native bindings it can also include Bluetooth sightings. A failed ephemeral send (the hello) is the exact per-send test.
 
 ## Remaining gaps
 
@@ -143,5 +147,6 @@ Run on 2026-12-18 with suite commit `811f130` (plus uncommitted work from parall
 - No attachments, reactions, edits, deletions for everyone, or message search.
 - Deleting a conversation is local. A later resend from the other side recreates it with that message.
 - Read receipts are always on. There is no privacy setting.
-- Two Chat stores on one workspace at the same time (for example React StrictMode's double mount in development) both handle incoming messages. The transcript dedupes by ID on load, but receipts may be sent twice.
+- Two Chat stores on one workspace at the same time (for example React StrictMode's double mount in development) both handle incoming live messages. A held message goes to only one of them. The transcript dedupes by ID on load, but receipts may be sent twice.
+- A device where Chat has never been opened has not opted into the inbox, so a message to it waits for the sender's resend after Chat opens there.
 - Time labels use the sender's clock. Order uses Lamport clocks, so a peer with a wrong clock shows an odd time in the right place.

@@ -67,7 +67,7 @@ The producer owns the cards. Consumers read them through `shared/export.ts` or e
 - Cards that share a name are told apart by a second line: company, else email or phone. If that line also matches, a short device address or card number is added.
 - Cards without a device address are shown disabled, or hidden with `requireAddress`.
 - A card with several device addresses asks which one to use.
-- `onPick(event, choice)` receives the `contacts.selected` contract event `{ v: 1, type: 'contacts.selected', id, displayName, address }`. The picker also calls `workspace.publish(event)` unless `publish={false}`.
+- `onPick(event, choice)` receives the `contacts.selected` contract event `{ v: 1, type: 'contacts.selected', id, displayName, address, email? }`. `email` is the card's first email address and is present only when the card has one. The picker also calls `workspace.publish(event)` unless `publish={false}`. `selectionFor` and `publishSelection` in `export.ts` still return the event without `email`.
 - The picker stays fresh as cards change on any device.
 
 ```tsx
@@ -99,6 +99,8 @@ Cards are private to the personal space. **Share card** is the only way one leav
 - The sender sees "Delivered" on `message_delivered`, "Not delivered" on `message_failed`, or "Waiting for the other device" until then.
 - The recipient's Contacts screen validates the message with `parseCardMessage` and shows "… was shared with you by …". The sender's name is shown when the sender's address is on one of the recipient's cards. Nothing is saved until the recipient chooses **Save to contacts**.
 - Saving uses the card ID `r-<shareId>`, so saving the same share twice keeps one card (tested).
+- **Contacts closed.** `useContacts` reads shared cards through `workspace.onMessage('contacts', …, CONTACTS_INBOX)`, so it sees only `{app: 'contacts'}` messages. The workspace saves Contacts' opt-in (`inboxPolicies.contacts` in `@suite/contracts`) when it opens, so even before Contacts is first opened on a device, a card that arrives while Contacts is closed is held by the workspace (up to 50 messages and 256 KiB) and handed over when Contacts opens.
+- **Waiting for a decision.** A received card is kept in Contacts' device-local space `contacts.local` (`contacts.received.<shareId>`, at most 50, oldest dropped) until the user saves or dismisses it. It survives closing Contacts and restarts. Like `chat.local`, the space is neither a peer address nor a group, so linked devices never receive it (tested). Saving or dismissing removes it.
 
 ## Dependencies
 
@@ -122,7 +124,7 @@ Run on 2026-12-18 with suite commit `811f130` (plus uncommitted work from parall
 - Avatar reference stored as one value, with the bytes in `workspace.files`.
 - A shared card carries only the chosen parts and never notes. Malformed messages are rejected. Saving a received card twice keeps one.
 
-**Real SDK in Node** (`createReplicas` from `@suite/workspace/replicas`: the engine's WebAssembly build behind real `Workspace`s over in-memory links): 10/10 pass in `tests/sync.test.ts`.
+**Real SDK in Node** (`createReplicas` from `@suite/workspace/replicas`: the engine's WebAssembly build behind real `Workspace`s over in-memory links): 10/10 pass in `tests/sync.test.ts`. After the workspace inbox was adopted (integration session A, same day, suite commit `25b52b7` plus uncommitted work), there are 11: **11/11 pass**, and **23/23** for the whole Contacts suite.
 - **First demo:** the phone goes offline. The Mac renames Jo to Josephine while the phone changes `+1 555 0100` to `+1 555 0199`. Each device shows only its own change until reconnecting. After reconnecting, both show "Josephine March" with `+1 555 0199`, and `docJson` converges.
 - An editor left open on the phone rebases onto the Mac's change ("Patel") and saves its number. Both devices end with "Ravi Patel" and `555 2000`.
 - The same field edited on both devices settles on one value everywhere.
@@ -132,6 +134,7 @@ Run on 2026-12-18 with suite commit `811f130` (plus uncommitted work from parall
 - The picker on the phone tells apart two same-name cards made on the Mac and selects the right ID and address.
 - A card deleted on the Mac while the phone edits it offline is revived with the phone's edit, and `data_changed` fires. This test waits for the card instead of `net.converge` (see integration needs).
 - **Sharing between two people:** two unlinked replicas, each with its own personal space. Alice sends a card without its phone number. Bob receives it encrypted, and the delivery is confirmed. The content contains neither the notes nor the number. Saving it twice gives one card in Bob's space and nothing in Alice's.
+- **Shared while Contacts is closed (durable):** Bob (Mac and phone, linked) opened Contacts once on the Mac and closed it. Alice shares a card, and Bob's Mac holds it in the workspace inbox. The Mac restarts and Contacts opens, doing what `useContacts` does. The card is shown and moved into `contacts.local`. Bob closes Contacts without deciding and the Mac restarts again. The card is still waiting, and Bob's phone holds no copy. Saving gives one card, and the waiting copy is then removed.
 - Readers create no empty copies on a real node.
 
 **Browser, web client only** (`tests/browser.mjs`): headless Chromium (Playwright) against the running `npm run dev` with two fresh profiles, `contacts-a` and `contacts-b`, linked through the shell's Devices panel over the SDK's BroadcastChannel tab transport. Contacts was mounted through `tests/harness/` because the running shell does not list it yet. **Pass, 2 of 2 runs.**
@@ -152,15 +155,16 @@ There were no page or console errors. Two tabs on one origin cannot be separated
 - [ ] Run the first demo on the MacBook and a physical iPhone. Separate them as the Keep README describes (turn off Local Network permission or unplug USB). Rename on the Mac, change the number on the iPhone, reconnect and record the result.
 - [ ] **Calendar:** `apps/calendar/shared/sources.ts` reads a proposed `contacts.contact.<id>` layout with a `contact` map. Contacts does not write it. Read `contacts.card.*` through `listContactChoices`, `readContactChoice` and `contactsForAddress` from `apps/contacts/shared/export.ts`, or embed `ContactPicker`. Calendar already handles `contacts.selected` events, and Contacts' IDs match its ID pattern.
 - [ ] **Chat, Mail, Meet:** embed `ContactPicker` (web and iPhone), and use `contactsForAddress` to name senders. Mail's `people.ts` and Chat's `contacts.ts` already key people by contact ID and address, which matches.
-- [ ] **Contract (optional, for Mail and Calendar):** `contacts.selected` carries only a peer address. If Mail or Calendar want the chosen email too, add an optional `email?: string` to that union member in `packages/contracts`. Until then, consumers can read `choice.emails` from the picker's `onPick(event, choice)`.
-- [ ] **Workspace session:** `createReplicas().converge` compares `JSON.stringify(docJson)`, which depends on key order. After a `removeDoc` is revived by a concurrent edit, the two replicas held identical content with collections in a different order, and `converge` timed out. Comparing with sorted keys would fix it. `tests/sync.test.ts` works around it for that one test.
+- [x] **Contract (optional, for Mail and Calendar):** `contacts.selected` has an optional `email?: string` (integration session C). Both pickers fill it from the chosen card's first email. Type-checked and covered by the contract type test in `tests/pick.test.ts`; the pickers were not re-rendered for this change. Mail addresses by device address and does not use it.
+- [x] **Workspace session:** `createReplicas().converge` compared `JSON.stringify(docJson)`, which depends on key order. After a `removeDoc` is revived by a concurrent edit, the two replicas held identical content with collections in a different order, and `converge` timed out. **Done** (integration session B): `converge` now compares with sorted keys at every depth. `tests/sync.test.ts` uses `converge` again for the revived card (the workaround is gone), and `tests/sharing.test.ts` at the root reproduces the reordering with Contacts' own code.
+- [x] **Durable receipt of shared cards** (from Remaining gaps): done (integration session A) with `workspace.onMessage` and the workspace inbox, plus `contacts.local` for cards waiting on a decision. Verified on real replicas (`tests/sync.test.ts`, "shared while Contacts is closed", and the root `tests/inbox.test.ts`). Not run in a browser, the Mac app or on an iPhone.
 - No shared API changes are required.
 
 ## Remaining gaps
 
-- **Received cards are held in memory** while the Contacts screen is open. A card that arrives while Contacts is closed, or before the user saves it, is lost. Durable receipt needs either a shell-level inbox for app messages or a local, unreplicated store. The latter is not part of the shared document API.
+- ~~**Received cards are held in memory.**~~ **Fixed** (integration session A). Cards that arrive while Contacts is closed are held by the workspace inbox. Cards not yet saved or dismissed are kept in `contacts.local` (see [Sharing a card with someone else](#sharing-a-card-with-someone-else)). A card sent to a device where Contacts has never been opened is still lost, because that device has no inbox opt-in and sharing has no resend. The sender sees "Delivered" from the SDK, which proves only that the device received it. The `useContacts` hook itself is not exercised by a test, because no React test renderer is installed. The test calls the same functions it wires.
 - **No avatar picking on iPhone.** It needs an image picker module, such as the camera module Photos uses or a library picker. Avatars set on the Mac display on the phone. Avatars use a single `holder`. If that device is gone for good and no other device has fetched the bytes, the photo stays unavailable (initials are shown).
 - **Entry edits versus removal:** if one device removes a number while another edits it offline, the removal wins after the merge. The edit is kept only if the removal arrives while the editor is still open.
-- **Document budget:** one document per card. The SDK lets a peer name at most 1024 documents in one space, across all apps. Large address books (and many permanent deletions) need batching or a different layout.
-- No import or export (vCard), no merging of duplicate cards, no groups or labels, no birthdays or postal addresses yet. Mail and Calendar currently get emails only through the `choice` object, not the contract event.
+- **Document budget:** one document per card. A device accepts new document names from peers only while it holds fewer than 1024 documents (plus remembered removals) in that space, across all apps (`MAX_DOCS_PER_SPACE` in the SDK, checked in its source). `documentBudget(data, space)` from `@suite/workspace` reports `byApp.contacts` against it. Large address books (and many permanent deletions) need batching or a different layout.
+- No import or export (vCard), no merging of duplicate cards, no groups or labels, no birthdays or postal addresses yet. The contract event carries one email (the first); other emails are on the `choice` object.
 - The iPhone screen has no copy-to-clipboard (no clipboard module installed). Values are selectable text instead.
