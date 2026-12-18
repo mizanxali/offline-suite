@@ -1,0 +1,320 @@
+/* Offline Meet. Every rule is scoped under .meet-app so the shell is unaffected. */
+.meet-app {
+  margin-top: 20px;
+  --mt-accent: #007e73;
+  --mt-soft: #e1f2ef;
+  --mt-rule: #dbe3de;
+  --mt-muted: #526765;
+  --mt-red: #c8382f;
+}
+.meet-app h1,
+.meet-app h2,
+.meet-app h3 {
+  margin: 0;
+}
+.meet-app h2 {
+  font-size: 17px;
+}
+.meet-app h3 {
+  font-size: 13px;
+  color: var(--mt-muted);
+  font-weight: 600;
+  margin-top: 4px;
+}
+.meet-app code {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--mt-muted);
+}
+.meet-app .plain {
+  border-color: transparent;
+  background: transparent;
+  padding: 6px;
+}
+.meet-app .plain:hover {
+  background: #0000000d;
+}
+.mt-muted {
+  color: var(--mt-muted);
+  font-size: 14px;
+}
+.mt-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.mt-head small {
+  color: var(--mt-muted);
+}
+.mt-home {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.mt-card {
+  border: 1px solid var(--mt-rule);
+  border-radius: 14px;
+  background: white;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mt-note {
+  background: var(--mt-soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin: 0;
+}
+.mt-error {
+  color: var(--mt-red);
+  font-size: 13px;
+  margin: 0;
+}
+.mt-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mt-row input {
+  flex: 1;
+  min-width: 0;
+}
+.mt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mt-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--mt-rule);
+}
+.mt-list li:last-child {
+  border-bottom: 0;
+}
+.mt-grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mt-list:not(.mt-log) .mt-grow {
+  flex-direction: row;
+  gap: 8px;
+  align-items: baseline;
+}
+.mt-grow small {
+  color: var(--mt-muted);
+  font-size: 12px;
+}
+.mt-actions {
+  display: flex;
+  gap: 2px;
+  color: var(--mt-accent);
+}
+.mt-icon {
+  color: var(--mt-muted);
+  flex: none;
+}
+.mt-missed {
+  color: var(--mt-red);
+}
+.mt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b9c4c0;
+  flex: none;
+}
+.mt-dot.on {
+  background: #2aa36b;
+}
+.mt-mine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--mt-rule);
+  padding-top: 10px;
+}
+.mt-modal {
+  position: fixed;
+  inset: 0;
+  background: #0006;
+  display: grid;
+  place-items: center;
+  z-index: 50;
+}
+
+/* The call screen */
+.mt-call {
+  background: #0f1c1b;
+  color: white;
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: min(72vh, 760px);
+  min-height: 420px;
+}
+.mt-stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.mt-remote {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.mt-self {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 22%;
+  min-width: 140px;
+  max-width: 260px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2px solid #ffffff40;
+  background: #000;
+  z-index: 2;
+}
+.mt-call video.mirror {
+  transform: scaleX(-1);
+}
+.mt-call video.hidden {
+  display: none;
+}
+.mt-who {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.mt-who code {
+  color: #ffffff99;
+}
+.mt-who h2 {
+  font-size: 24px;
+}
+.mt-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--mt-accent);
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  font-weight: 600;
+}
+.mt-call[data-phase='incoming'] .mt-avatar,
+.mt-call[data-phase='outgoing'] .mt-avatar {
+  animation: mt-pulse 1.6s ease-out infinite;
+}
+@keyframes mt-pulse {
+  0% {
+    box-shadow: 0 0 0 0 #00a89a88;
+  }
+  100% {
+    box-shadow: 0 0 0 28px #00a89a00;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-call .mt-avatar {
+    animation: none !important;
+  }
+}
+.mt-status {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0009;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+.mt-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #ffffff26;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+.mt-notice {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  max-width: 50%;
+  background: #000a;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  z-index: 3;
+}
+.mt-controls {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  background: #0a1413;
+}
+.mt-round {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: #ffffff1f;
+  border: 0;
+  color: white;
+}
+.mt-round:hover:not(:disabled) {
+  background: #ffffff33;
+}
+.mt-round.off {
+  background: white;
+  color: #0f1c1b;
+}
+.mt-round.decline {
+  background: var(--mt-red);
+}
+.mt-round.decline:hover {
+  background: #a92c24;
+}
+.mt-round.accept {
+  background: #1f9d55;
+}
+.mt-round.accept:hover {
+  background: #198348;
+}
+.mt-round:focus-visible {
+  outline: 3px solid #7fd8cf;
+  outline-offset: 2px;
+}
