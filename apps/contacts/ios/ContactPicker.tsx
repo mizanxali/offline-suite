@@ -15,7 +15,7 @@ import { initials, shortAddress, tint } from '../shared/schema';
 //
 // Same behavior as `web/ContactPicker.tsx`: `onPick` receives the
 // `contacts.selected` event (stable contact ID, display name, chosen peer
-// address). Store the ID and address, never the name. Cards without a device
+// address, and the card's first `email` when it has one). Store the ID and address, never the name. Cards without a device
 // address are shown disabled; cards with several ask which one.
 
 export type ContactPickerProps = {
@@ -40,8 +40,10 @@ export default function ContactPicker({
   const [open, setOpen] = useState<string | null>(null);
   const { choices, ready } = useContactChoices(workspace, space, { query, requireAddress });
   const pick = (choice: ContactChoice, addressId?: string) => {
-    const event = selectionFor(choice, addressId);
-    if (!event) return;
+    const selected = selectionFor(choice, addressId);
+    if (!selected) return;
+    // The contract's optional `email`: the card's first address, for Mail and Calendar.
+    const event: ContactSelected = choice.emails[0] ? { ...selected, email: choice.emails[0] } : selected;
     if (publish) workspace.publish(event);
     onPick(event, choice);
   };

@@ -3,6 +3,7 @@ import { Alert, AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, St
 import { ChevronLeft, PenSquare, Reply, RotateCw, Send, Trash2, X } from 'lucide-react-native';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { palette as p, useWorkspace } from '@suite/ui';
+import { pickAsset } from '@suite/workspace/pick';
 import ContactPicker from '../../contacts/ios/ContactPicker';
 import { describe, type Source } from '../shared/attachments';
 import { formatSize, toBase64 } from '../shared/bytes';
@@ -381,6 +382,15 @@ function Composer({ mail, draft, onDone, chooseContact }: { mail: Mail; draft: D
   const [body, setBody] = useSharedText(draft.body, writeBody);
   const [picking, setPicking] = useState<'people' | 'files' | null>(null);
   const [sending, setSending] = useState(false);
+  // The shell's picker opens as a sheet over Mail, so this draft stays open underneath.
+  const chooseFile = async () => {
+    try {
+      const asset = await pickAsset(mail.workspace, { title: 'Attach a file' });
+      if (asset) await mail.attach(doc, asset);
+    } catch (e) {
+      mail.workspace.report((e as Error).message);
+    }
+  };
   const problems = mail.problemsFor(draft);
   const all = pickerList(draft.to, mail.people.picked, mail.people.known, mail.people.examples);
   return (
@@ -415,6 +425,7 @@ function Composer({ mail, draft, onDone, chooseContact }: { mail: Mail; draft: D
       />
       {draft.attachments.length > 0 && <AttachmentList mail={mail} record={draft} />}
       <View style={[s.row, { flexWrap: 'wrap' }]}>
+        <Btn text="Choose from Drive/Photos" press={() => void chooseFile()} />
         <Btn text="Your Drive and Photos files" press={() => setPicking(picking === 'files' ? null : 'files')} />
         <Btn text="Example file" press={() => void mail.attachExample(doc)} />
       </View>

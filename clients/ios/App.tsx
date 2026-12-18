@@ -39,6 +39,7 @@ import { palette as p, short, usePad, useWorkspace } from '@suite/ui';
 import type { Workspace } from '@suite/workspace';
 import { openPhone, type PhoneRuntime } from './runtime';
 import { modules } from './registry';
+import { AssetPicker } from './AssetPicker';
 
 const icons = {
   keep: StickyNote,
@@ -333,6 +334,8 @@ function Home({ runtime }: { runtime: PhoneRuntime }) {
           </ScrollView>
         </KeyboardAvoidingView>
       )}
+      {/* Answers `asset.pick` from the open app with Drive files and photos, in a sheet over it. */}
+      <AssetPicker w={w} />
     </SafeAreaView>
   );
 }

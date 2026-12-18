@@ -6,6 +6,7 @@ import {
   ArrowUp,
   BookOpen,
   FilePlus,
+  FolderOpen,
   Globe,
   Home as HomeIcon,
   ImagePlus,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { useWorkspace } from '@suite/ui';
+import { pickAsset } from '@suite/workspace/pick';
 import type { Asset } from '@suite/contracts';
 import type { Availability } from '../shared/assets';
 import {
@@ -32,6 +34,7 @@ import {
 import { imageMarkup, pageLinkMarkup } from '../shared/markup';
 import {
   ASSET_MAX,
+  IMAGE_MIMES,
   formatBytes,
   isImageMime,
   mimeFromName,
@@ -566,6 +569,16 @@ function PageEditor({
       setProblem((err as Error).message);
     }
   };
+  // The shell's picker opens over Sites; this page editor stays open underneath.
+  const choose = async () => {
+    setProblem(null);
+    try {
+      const asset = await pickAsset(w, { accept: [...IMAGE_MIMES], title: 'Insert an image' });
+      if (asset) await useAsset(asset);
+    } catch (err) {
+      setProblem((err as Error).message);
+    }
+  };
   const example = async () => {
     const ref = await model.addImage({
       bytes: sampleBanner(),
@@ -615,6 +628,9 @@ function PageEditor({
           </label>
           <button onClick={() => file.current?.click()}>
             <ImagePlus size={14} /> Image
+          </button>
+          <button onClick={() => void choose()} title="Opens the Drive and Photos picker over Sites">
+            <FolderOpen size={14} /> Choose from Drive/Photos
           </button>
           <input
             ref={file}

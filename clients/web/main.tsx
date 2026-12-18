@@ -49,6 +49,7 @@ import type { BrowserRuntime } from './runtime';
 import { openClient } from '@suite/client-runtime';
 import type { MacRuntime } from '../macos/runtime';
 import { Nearby } from '../macos/Nearby';
+import { AssetPicker } from './AssetPicker';
 type Runtime = BrowserRuntime | MacRuntime;
 const desktop = import.meta.env.MODE === 'macos';
 import './style.css';
@@ -468,6 +469,8 @@ function Shell({ runtime }: { runtime: Runtime }) {
           </>
         )}
       </main>
+      {/* Answers `asset.pick` from the open app with Drive files and photos, over the app. */}
+      <AssetPicker w={w} />
       <dialog aria-label="Devices" ref={dialog} onClose={() => setOpen(false)}>
         <button
           className="plain close"

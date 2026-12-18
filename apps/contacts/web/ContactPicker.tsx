@@ -14,7 +14,8 @@ import './contacts.css';
 //   <ContactPicker workspace={workspace} onPick={(e) => …} onCancel={…} />
 //
 // `onPick` receives the `contacts.selected` event: a stable contact ID, the
-// display name and the peer address the user chose. Store the ID and address,
+// display name, the peer address the user chose and, when the card has one,
+// its first `email`. Store the ID and address,
 // never the name. Cards without a device address are shown but cannot be
 // picked. Cards with several addresses ask which one. The event is also
 // published to `workspace.onIntegration` unless `publish` is false.
@@ -46,8 +47,10 @@ export default function ContactPicker({
   useEffect(() => search.current?.focus(), []);
 
   const pick = (choice: ContactChoice, addressId?: string) => {
-    const event = selectionFor(choice, addressId);
-    if (!event) return;
+    const selected = selectionFor(choice, addressId);
+    if (!selected) return;
+    // The contract's optional `email`: the card's first address, for Mail and Calendar.
+    const event: ContactSelected = choice.emails[0] ? { ...selected, email: choice.emails[0] } : selected;
     if (publish) workspace.publish(event);
     onPick(event, choice);
   };

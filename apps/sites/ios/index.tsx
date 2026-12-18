@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AppState,
   Image,
@@ -14,6 +14,7 @@ import { ChevronLeft, Globe, Pencil, RotateCcw } from 'lucide-react-native';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { fromByteArray } from '@suite/workspace/files';
 import { palette as p, useWorkspace } from '@suite/ui';
+import { pickAsset } from '@suite/workspace/pick';
 import {
   connection,
   deviceName,
@@ -22,8 +23,8 @@ import {
   useSite,
   useSites,
 } from '../shared/hooks';
-import { pageLinkMarkup, parse, safeHref, type Block, type Inline } from '../shared/markup';
-import { isImageMime, pageDoc, type Page } from '../shared/schema';
+import { imageMarkup, pageLinkMarkup, parse, safeHref, type Block, type Inline } from '../shared/markup';
+import { IMAGE_MIMES, isImageMime, pageDoc, type Page } from '../shared/schema';
 import type { SiteModel, SiteState } from '../shared/site';
 import { setPageMeta } from '../shared/store';
 import { arrange } from '../shared/tree';
@@ -525,6 +526,23 @@ function PageEditor({
     setTitle(null);
   };
   const others = state.tree.filter((x) => x.id !== page.id);
+  const latest = useRef(body.text);
+  latest.current = body.text;
+  const [problem, setProblem] = useState<string | null>(null);
+  // The shell's picker opens as a sheet over Sites; this page stays open underneath.
+  const choose = async () => {
+    setProblem(null);
+    try {
+      const asset = await pickAsset(w, { accept: [...IMAGE_MIMES], title: 'Insert an image' });
+      if (!asset) return;
+      const ref = await model.addAsset(asset);
+      const text = latest.current;
+      const gap = !text ? '' : text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
+      editor?.change(text + gap + imageMarkup(ref.name.replace(/\.[^.]+$/, ''), ref.hash) + '\n\n');
+    } catch (err) {
+      setProblem((err as Error).message);
+    }
+  };
   return (
     <View style={s.panel}>
       <TextInput
@@ -552,6 +570,10 @@ function PageEditor({
             : 'Saved on this iPhone'}
       </Text>
       {body.tooLong && <Text style={s.error}>Pages are limited to 8,000 characters.</Text>}
+      <View style={[s.row, { marginTop: 8 }]}>
+        <Btn text="Choose from Drive/Photos" disabled={!editor?.ready} press={() => void choose()} />
+      </View>
+      {problem && <Text style={s.error}>{problem}</Text>}
       {others.length > 0 && (
         <>
           <Text style={[s.muted, { marginTop: 8 }]}>Add a link to</Text>

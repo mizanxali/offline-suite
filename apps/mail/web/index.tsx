@@ -4,6 +4,7 @@ import {
   Clock,
   Download,
   FileText,
+  FolderOpen,
   Inbox,
   Mail as MailIcon,
   Paperclip,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { AppProps, Workspace } from '@suite/workspace';
 import { useWorkspace } from '@suite/ui';
+import { pickAsset } from '@suite/workspace/pick';
 import ContactPicker from '../../contacts/web/ContactPicker';
 import { describe, type Source } from '../shared/attachments';
 import { formatSize, guessMime } from '../shared/bytes';
@@ -395,12 +397,22 @@ function Composer({ mail, draft, onDone }: { mail: Mail; draft: Draft; onDone: (
   const fileInput = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState('');
 
+  // The shell's picker answers over Mail, so this draft stays open underneath.
+  const chooseFile = async () => {
+    setNote('');
+    try {
+      const asset = await pickAsset(mail.workspace, { title: 'Attach a file' });
+      if (asset) await mail.attach(doc, asset);
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+  };
   const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     if (file.size > FILE_LIMIT) {
-      setNote(`“${file.name}” is ${formatSize(file.size)}. Files can be up to 8 MB, and a letter carries up to 160 KB. Share larger files from Drive.`);
+      setNote(`“${file.name}” is ${formatSize(file.size)}. Files can be up to 8 MB.`);
       return;
     }
     setNote('');
@@ -468,6 +480,9 @@ function Composer({ mail, draft, onDone }: { mail: Mail; draft: Draft; onDone: (
       <div className="mail-row">
         <button onClick={() => fileInput.current?.click()} title="Copies the file into this device’s shared file cache, the same one Drive and Photos use">
           <Paperclip size={14} /> Attach file
+        </button>
+        <button onClick={() => void chooseFile()} title="Opens the Drive and Photos picker over Mail">
+          <FolderOpen size={14} /> Choose from Drive/Photos
         </button>
         <button onClick={() => setPicking(picking === 'files' ? null : 'files')}>Your Drive and Photos files</button>
         <button onClick={() => void mail.attachExample(doc)}>Example file</button>

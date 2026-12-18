@@ -32,6 +32,7 @@ import {
   X,
 } from 'lucide-react-native';
 import type { AppProps, Workspace } from '@suite/workspace';
+import { pickAsset } from '@suite/workspace/pick';
 import { fromByteArray, toByteArray } from '@suite/workspace/files';
 import { palette as p, useWorkspace } from '@suite/ui';
 import { describe, exampleAsset, importImage, type AssetTracker } from '../shared/assets';
@@ -376,6 +377,16 @@ function SlideScreen({
   const [notes, setNotes] = useSharedText(slide.notes, writeNotes);
   const full = slide.images.length >= MAX_IMAGES;
   const [importing, setImporting] = useState(false);
+  // The shell's picker opens as a sheet over Slides; this slide stays open underneath.
+  const choose = async () => {
+    const target = slide.id;
+    try {
+      const asset = await pickAsset(w, { accept: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], title: 'Insert an image' });
+      if (asset) await session.insertImage(target, asset);
+    } catch (e) {
+      w.report((e as Error).message);
+    }
+  };
   const example = async () => {
     try {
       await session.insertImage(slide.id, await exampleAsset(w.files, 'sea'), fitRect(16 / 9, IMAGE_RECT));
@@ -427,6 +438,9 @@ function SlideScreen({
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn quiet text="Text box" disabled={slide.boxes.length >= MAX_BOXES} press={() => void session.addBox(slide.id)}>
             <Type color={ACCENT} size={16} />
+          </Btn>
+          <Btn quiet text="Choose from Drive/Photos" disabled={full} press={() => void choose()}>
+            <ImagePlus color={ACCENT} size={16} />
           </Btn>
           <Btn quiet text="Example image (sample)" disabled={full} press={() => void example()}>
             <ImagePlus color={ACCENT} size={16} />

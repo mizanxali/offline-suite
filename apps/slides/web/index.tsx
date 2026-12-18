@@ -15,6 +15,7 @@ import {
   ChevronUp,
   Copy,
   Download,
+  FolderOpen,
   GripHorizontal,
   ImagePlus,
   MonitorPlay,
@@ -28,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AppProps, Workspace } from '@suite/workspace';
+import { pickAsset } from '@suite/workspace/pick';
 import { useWorkspace } from '@suite/ui';
 import { describe, exampleAsset, importImage, type AssetTracker, type ExampleKey } from '../shared/assets';
 import { formatSize } from '../shared/bytes';
@@ -172,6 +174,9 @@ function Decks({ w, space }: { w: Workspace; space: string }) {
 
 // ---- Editor -----------------------------------------------------------------
 
+// Image types Slides draws on the web, the Mac and the iPhone.
+const SHOWN = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
+
 function DeckEditor({ w, space, deck, onTrash }: { w: Workspace; space: string; deck: string; onTrash: () => void }) {
   const { session } = useDeck(w, space, deck);
   const { tracker } = useAssets(w, space, session);
@@ -208,6 +213,17 @@ function DeckEditor({ w, space, deck, onTrash }: { w: Workspace; space: string; 
       await session.insertImage(slide.id, asset, fitRect(16 / 9, IMAGE_RECT));
     } catch {
       w.report('Could not add the example image.');
+    }
+  };
+  // The shell's picker opens over Slides; this deck stays open underneath.
+  const choose = async () => {
+    if (!slide) return;
+    const target = slide.id;
+    try {
+      const asset = await pickAsset(w, { accept: [...SHOWN], title: 'Insert an image' });
+      if (asset) await session.insertImage(target, asset);
+    } catch (e) {
+      w.report((e as Error).message);
     }
   };
   const pickFile = async (f: File | undefined) => {
@@ -275,6 +291,9 @@ function DeckEditor({ w, space, deck, onTrash }: { w: Workspace; space: string; 
             e.target.value = '';
           }}
         />
+        <button disabled={!slide || slide.images.length >= MAX_IMAGES} onClick={() => void choose()}>
+          <FolderOpen size={16} /> Choose from Drive/Photos
+        </button>
         <button disabled={!slide || slide.images.length >= MAX_IMAGES} onClick={() => void example('amber')}>
           Example image (sample)
         </button>
