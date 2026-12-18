@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Test-only page that mounts the Sites web view with a real browser SDK
+     node, for tests/browser.mjs. Served by the running dev server at
+     /@fs/<repo>/apps/sites/tests/harness/index.html?profile=<name>, because a
+     dev server started before apps/sites existed does not list it in the shell. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Sites harness</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

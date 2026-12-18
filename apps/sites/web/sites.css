@@ -1,0 +1,288 @@
+/* Offline Sites. Every rule is scoped under .sites so the shell is unaffected. */
+.sites {
+  --rule: #dbe3de;
+  --ink: #162e2e;
+  --muted: #526765;
+  --accent: #506bc1;
+  --soft: #eef1fb;
+  margin-top: 20px;
+  color: var(--ink);
+}
+.sites h1 {
+  margin: 0;
+}
+.sites button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sites button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.sites-head,
+.sites-bar,
+.sites-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sites-head {
+  gap: 14px;
+}
+.sites-head small,
+.sites-muted {
+  color: var(--muted);
+}
+.sites-live {
+  color: var(--accent);
+}
+.sites-bar {
+  margin: 16px 0 12px;
+}
+.sites-title,
+.sites-page-title {
+  font-size: 18px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 8px;
+  min-width: 220px;
+  background: transparent;
+  color: inherit;
+}
+.sites-page-title {
+  font-size: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.sites-title:hover,
+.sites-title:focus,
+.sites-page-title:hover,
+.sites-page-title:focus {
+  border-color: var(--rule);
+  background: white;
+}
+.sites-tabs {
+  display: flex;
+  gap: 6px;
+}
+.sites-tabs button {
+  border-radius: 99px;
+  padding: 6px 14px;
+}
+.sites-empty,
+.sites-none {
+  margin-top: 18px;
+  max-width: 560px;
+}
+.sites-none {
+  color: var(--muted);
+  text-align: center;
+  margin: 60px auto;
+}
+.sites-banner {
+  background: #fff4dc;
+  border: 1px solid #ecd4a0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+.sites-checks {
+  margin: 0 0 10px;
+  padding: 8px 12px 8px 28px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: white;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sites-checks .problem,
+.sites-error {
+  color: #b3261e;
+}
+.sites-error {
+  margin: 6px 0;
+  font-size: 13px;
+}
+.sites-editor,
+.sites-split {
+  display: grid;
+  grid-template-columns: minmax(180px, 230px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.sites-tree,
+.sites-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: white;
+  padding: 8px;
+}
+.sites-tree > button,
+.sites-nav > button {
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  padding: 6px 10px;
+  text-align: left;
+}
+.sites-tree > button:hover,
+.sites-nav > button:hover {
+  background: var(--soft);
+}
+.sites-tree > button.active,
+.sites-nav > button.active {
+  background: var(--soft);
+  color: var(--accent);
+  border: 0;
+  font-weight: 600;
+}
+.sites-tools {
+  gap: 4px;
+  margin: 6px 0;
+}
+.sites-tools button {
+  padding: 4px 8px;
+}
+.sites-tree details {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sites-page-edit {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.sites-compose textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 360px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 12px;
+  font:
+    13px/1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  resize: vertical;
+}
+.sites-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sites-assets {
+  margin-top: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: white;
+  padding: 8px 12px;
+}
+.sites-asset-group {
+  margin: 8px 0;
+}
+.sites-asset {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.sites-preview,
+.sites-view {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: white;
+  padding: 12px 20px;
+  min-width: 0;
+}
+.sites-page {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.sites-page h1 {
+  font-size: 26px;
+  margin: 8px 0 12px;
+}
+.sites-page h2 {
+  font-size: 20px;
+  margin: 18px 0 8px;
+}
+.sites-page h3 {
+  font-size: 16px;
+  margin: 14px 0 6px;
+}
+.sites-page hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 18px 0;
+}
+.sites-link {
+  display: inline !important;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}
+.sites-page a {
+  color: var(--accent);
+}
+.sites-broken {
+  color: var(--muted);
+  text-decoration: line-through dotted;
+}
+.sites-figure {
+  margin: 14px 0;
+}
+.sites-figure img {
+  max-width: 100%;
+  border-radius: 8px;
+  display: block;
+}
+.sites-figure figcaption {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.sites-missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 90px;
+  padding: 12px;
+  border: 1px dashed var(--rule);
+  border-radius: 8px;
+  background: #f6f7f9;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sites-spin {
+  animation: sites-spin 1s linear infinite;
+}
+@keyframes sites-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 860px) {
+  .sites-editor,
+  .sites-split,
+  .sites-page-edit {
+    grid-template-columns: 1fr;
+  }
+}
