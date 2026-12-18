@@ -6,7 +6,7 @@ Offline Suite is a local-first productivity suite built on the [Offline Protocol
 
 Every app runs in the native Mac app, in the phone app (one React Native client for iPhone and Android) and in a browser. Each one is tested against the real SDK engine with simulated devices going offline, editing and reconnecting. Keep and Docs have also been run on a MacBook and a physical iPhone, and all 17 apps have been run between a MacBook and a physical Android phone. The checks on real devices that are still to run are listed under [Open work](#open-work).
 
-[Apps](#apps) · [Getting started](#getting-started) · [Architecture](#architecture) · [Sync rules](#sync-rules) · [Testing](#testing) · [Repository layout](#repository-layout) · [Developer guide](DEVELOPMENT.md) · [Open work](#open-work)
+[Apps](#apps) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Architecture](#architecture) · [Sync rules](#sync-rules) · [Testing](#testing) · [Repository layout](#repository-layout) · [Developer guide](DEVELOPMENT.md) · [Open work](#open-work)
 
 ## Apps
 
@@ -33,6 +33,31 @@ Every app runs in the native Mac app, in the phone app (one React Native client 
 These are original apps with their own design. The products in the last column only describe familiar workflows.
 
 **Apps work together.** Forms feeds Sheets, Tasks feeds Calendar, Contacts provides the people for Chat, Mail, Meet, Calendar and Sites, Drive and Photos provide files for Slides, Mail and Sites, and Keep and Docs hand selections to AI. See [How the apps work together](#how-the-apps-work-together).
+
+## Screenshots
+
+Every app in the native Mac app and on a Samsung Android phone (Release build, no Metro), taken on 18 December 2026. The data is what the Mac and the phone synced during the device runs, so the same notes, files, pins and tasks appear on both.
+
+| App | macOS | Android |
+| --- | --- | --- |
+| Workspace | <img src="docs/screenshots/mac/home.png" alt="Workspace on macOS" width="560"> | <img src="docs/screenshots/android/home.png" alt="Workspace on Android" width="180"> |
+| [Keep](apps/keep/README.md) | <img src="docs/screenshots/mac/keep.png" alt="Keep on macOS" width="560"> | <img src="docs/screenshots/android/keep.png" alt="Keep on Android" width="180"> |
+| [Tasks](apps/tasks/README.md) | <img src="docs/screenshots/mac/tasks.png" alt="Tasks on macOS" width="560"> | <img src="docs/screenshots/android/tasks.png" alt="Tasks on Android" width="180"> |
+| [Chat](apps/chat/README.md) | <img src="docs/screenshots/mac/chat.png" alt="Chat on macOS" width="560"> | <img src="docs/screenshots/android/chat.png" alt="Chat on Android" width="180"> |
+| [Contacts](apps/contacts/README.md) | <img src="docs/screenshots/mac/contacts.png" alt="Contacts on macOS" width="560"> | <img src="docs/screenshots/android/contacts.png" alt="Contacts on Android" width="180"> |
+| [Calendar](apps/calendar/README.md) | <img src="docs/screenshots/mac/calendar.png" alt="Calendar on macOS" width="560"> | <img src="docs/screenshots/android/calendar.png" alt="Calendar on Android" width="180"> |
+| [Forms](apps/forms/README.md) | <img src="docs/screenshots/mac/forms.png" alt="Forms on macOS" width="560"> | <img src="docs/screenshots/android/forms.png" alt="Forms on Android" width="180"> |
+| [Docs](apps/docs/README.md) | <img src="docs/screenshots/mac/docs.png" alt="Docs on macOS" width="560"> | <img src="docs/screenshots/android/docs.png" alt="Docs on Android" width="180"> |
+| [Drive](apps/drive/README.md) | <img src="docs/screenshots/mac/drive.png" alt="Drive on macOS" width="560"> | <img src="docs/screenshots/android/drive.png" alt="Drive on Android" width="180"> |
+| [Photos](apps/photos/README.md) | <img src="docs/screenshots/mac/photos.png" alt="Photos on macOS" width="560"> | <img src="docs/screenshots/android/photos.png" alt="Photos on Android" width="180"> |
+| [Sheets](apps/sheets/README.md) | <img src="docs/screenshots/mac/sheets.png" alt="Sheets on macOS" width="560"> | <img src="docs/screenshots/android/sheets.png" alt="Sheets on Android" width="180"> |
+| [Slides](apps/slides/README.md) | <img src="docs/screenshots/mac/slides.png" alt="Slides on macOS" width="560"> | <img src="docs/screenshots/android/slides.png" alt="Slides on Android" width="180"> |
+| [Canvas](apps/canvas/README.md) | <img src="docs/screenshots/mac/canvas.png" alt="Canvas on macOS" width="560"> | <img src="docs/screenshots/android/canvas.png" alt="Canvas on Android" width="180"> |
+| [Mail](apps/mail/README.md) | <img src="docs/screenshots/mac/mail.png" alt="Mail on macOS" width="560"> | <img src="docs/screenshots/android/mail.png" alt="Mail on Android" width="180"> |
+| [Sites](apps/sites/README.md) | <img src="docs/screenshots/mac/sites.png" alt="Sites on macOS" width="560"> | <img src="docs/screenshots/android/sites.png" alt="Sites on Android" width="180"> |
+| [Maps](apps/maps/README.md) | <img src="docs/screenshots/mac/maps.png" alt="Maps on macOS" width="560"> | <img src="docs/screenshots/android/maps.png" alt="Maps on Android" width="180"> |
+| [Meet](apps/meet/README.md) | <img src="docs/screenshots/mac/meet.png" alt="Meet on macOS" width="560"> | <img src="docs/screenshots/android/meet.png" alt="Meet on Android" width="180"> |
+| [AI](apps/ai/README.md) | <img src="docs/screenshots/mac/ai.png" alt="AI on macOS" width="560"> | <img src="docs/screenshots/android/ai.png" alt="AI on Android" width="180"> |
 
 ## What offline means
 
@@ -192,6 +217,7 @@ offline-g-suite/
 │       ├── shared/           Schema, logic and interfaces for other apps
 │       ├── tests/            Fixture, replica and browser scenarios
 │       └── README.md         What the app does, how it works and how it is tested
+├── docs/screenshots/         macOS and Android screenshots of every app, used in this README
 └── tests/                    Cross-app and shell tests
 ```
 
