@@ -1,0 +1,468 @@
+/* Offline Slides. Every rule is scoped under .slides-app (or .sl-show for the
+   full-screen presentation) so the shell is unaffected. */
+.slides-app {
+  margin-top: 20px;
+  --sl-accent: #b56d05;
+  --sl-rule: #dbe3de;
+  --sl-muted: #526765;
+  --sl-paper: #f8faf7;
+}
+.slides-app h1 {
+  margin: 0;
+}
+.slides-app button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.slides-app button.primary {
+  background: var(--sl-accent);
+  border-color: var(--sl-accent);
+  color: #fff;
+}
+.slides-app button.plain {
+  border-color: transparent;
+  background: transparent;
+  padding: 6px;
+}
+.slides-app button.plain:hover {
+  background: #0000000d;
+}
+.slides-app button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sl-head,
+.sl-tools,
+.sl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sl-head small,
+.sl-muted {
+  color: var(--sl-muted);
+}
+.sl-head small {
+  margin-left: auto;
+}
+.sl-head select {
+  max-width: 240px;
+  padding: 7px 10px;
+  border-radius: 10px;
+}
+.sl-deck-title {
+  min-width: 160px;
+  max-width: 320px;
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  font-weight: 600;
+  background: transparent;
+}
+.sl-deck-title:hover,
+.sl-deck-title:focus {
+  border-color: var(--sl-rule);
+  background: #fff;
+}
+.sl-tools {
+  margin: 14px 0 10px;
+  padding: 8px;
+  border: 1px solid var(--sl-rule);
+  border-radius: 12px;
+  background: #fff;
+}
+.sl-tools .sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--sl-rule);
+}
+.sl-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #0000001f;
+  padding: 0 !important;
+}
+.sl-swatch.on {
+  outline: 2px solid var(--sl-accent);
+  outline-offset: 2px;
+}
+.sl-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff4de;
+  border: 1px solid #f0d49a;
+}
+.sl-banner.warn {
+  background: #fdecea;
+  border-color: #f3c1bb;
+}
+.sl-work {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .sl-work {
+    grid-template-columns: 1fr;
+  }
+}
+.sl-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 78vh;
+  overflow: auto;
+  padding: 2px 6px 2px 2px;
+}
+.sl-thumb {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 6px;
+  align-items: start;
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 4px;
+}
+.sl-thumb.on {
+  background: #b56d051f;
+}
+.sl-thumb.drop {
+  box-shadow: 0 -3px 0 var(--sl-accent);
+}
+.sl-thumb .num {
+  font-size: 12px;
+  color: var(--sl-muted);
+  text-align: right;
+  padding-top: 2px;
+}
+.sl-thumb .sl-slide {
+  border: 1px solid var(--sl-rule);
+  border-radius: 6px;
+}
+.sl-thumb.on .sl-slide {
+  border-color: var(--sl-accent);
+  box-shadow: 0 0 0 1px var(--sl-accent);
+}
+.sl-thumb .moves {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: none;
+  gap: 2px;
+}
+.sl-thumb:hover .moves,
+.sl-thumb.on .moves {
+  display: flex;
+}
+.sl-thumb .moves button {
+  padding: 2px;
+  background: #fffffff0;
+}
+
+/* A slide: 1600 x 900 units drawn at any width. cqw is 1% of its width. */
+.sl-slide {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  overflow: hidden;
+  background: #fff;
+  color: #1d2422;
+  user-select: none;
+}
+.sl-el {
+  position: absolute;
+  box-sizing: border-box;
+}
+.sl-title-text,
+.sl-body-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  line-height: 1.2;
+  margin: 0;
+}
+.sl-slide p {
+  color: inherit;
+}
+.sl-slide .sl-title-text {
+  font-size: 4.5cqw;
+  font-weight: 700;
+  display: flex;
+  align-items: flex-end;
+}
+.sl-slide .sl-body-text {
+  font-size: 2.5cqw;
+}
+.sl-placeholder {
+  opacity: 0.35;
+}
+.sl-el img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+.sl-missing {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6cqw;
+  padding: 1cqw;
+  box-sizing: border-box;
+  border: 0.15cqw dashed currentColor;
+  border-radius: 0.6cqw;
+  font-size: 1.2cqw;
+  text-align: center;
+  opacity: 0.8;
+}
+.sl-missing button {
+  font-size: max(11px, 1.1cqw);
+}
+
+/* Editor stage */
+.sl-stage .sl-slide {
+  border: 1px solid var(--sl-rule);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px #0000000f;
+  user-select: auto;
+}
+.sl-stage textarea.sl-title-text {
+  display: block;
+  font-size: 4.5cqw;
+  font-weight: 700;
+  padding-top: 4.2cqw;
+}
+.sl-stage textarea.sl-body-text {
+  font-size: 2.5cqw;
+}
+.sl-stage textarea {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: 1px dashed transparent;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  line-height: 1.2;
+  padding: 0.3cqw;
+  box-sizing: border-box;
+  outline: none;
+}
+.sl-stage .sl-el:hover textarea,
+.sl-stage textarea:focus {
+  border-color: #0000003d;
+}
+.sl-stage .grip,
+.sl-stage .size,
+.sl-stage .drop-x {
+  position: absolute;
+  display: none;
+  z-index: 2;
+}
+.sl-stage .sl-el:hover .grip,
+.sl-stage .sl-el:hover .size,
+.sl-stage .sl-el:hover .drop-x,
+.sl-stage .sl-el:focus-within .grip,
+.sl-stage .sl-el:focus-within .size,
+.sl-stage .sl-el:focus-within .drop-x {
+  display: flex;
+}
+.sl-stage .grip {
+  left: 50%;
+  top: -14px;
+  transform: translateX(-50%);
+  cursor: grab;
+  background: var(--sl-accent);
+  color: #fff;
+  border-radius: 6px;
+  padding: 1px 6px;
+  touch-action: none;
+}
+.sl-stage .size {
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--sl-accent);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.sl-stage .drop-x {
+  right: -10px;
+  top: -12px;
+  padding: 2px !important;
+  border-radius: 50%;
+  background: #fff;
+}
+.sl-stage .sl-img {
+  cursor: grab;
+  touch-action: none;
+}
+.sl-stage .sl-img:hover {
+  outline: 1px dashed #0000005a;
+}
+.sl-notes {
+  margin-top: 12px;
+}
+.sl-notes label {
+  display: block;
+  font-size: 13px;
+  color: var(--sl-muted);
+  margin-bottom: 4px;
+}
+.sl-notes textarea {
+  width: 100%;
+  min-height: 90px;
+  box-sizing: border-box;
+  border: 1px solid var(--sl-rule);
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+  resize: vertical;
+}
+.sl-empty {
+  max-width: 560px;
+  padding: 24px 0;
+}
+.sl-deleted {
+  font-size: 13px;
+}
+.sl-deleted summary {
+  cursor: pointer;
+  color: var(--sl-muted);
+}
+
+/* Remote control */
+.sl-remote {
+  max-width: 720px;
+  display: grid;
+  gap: 14px;
+}
+.sl-remote .big {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+}
+.sl-remote .big button {
+  justify-content: center;
+  padding: 22px;
+  font-size: 18px;
+  border-radius: 14px;
+}
+.sl-remote .notes {
+  white-space: pre-wrap;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--sl-rule);
+  min-height: 60px;
+}
+.sl-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #b9c2bf;
+}
+.sl-dot.live {
+  background: #1f8a4c;
+}
+
+/* Full-screen presentation. Fixed above the shell; the audience view never
+   renders presenter notes. */
+.sl-show {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+}
+.sl-show .frame {
+  width: min(100vw, calc(100vh * 16 / 9));
+}
+.sl-show .bar {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: #1d2422d9;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.sl-show:hover .bar,
+.sl-show .bar:focus-within {
+  opacity: 1;
+}
+.sl-show .bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  color: #fff;
+  border: 1px solid #ffffff40;
+  border-radius: 8px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.sl-show.presenter {
+  align-items: stretch;
+  justify-content: stretch;
+  background: #151c1b;
+}
+.sl-presenter {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
+  grid-template-rows: auto 1fr;
+  gap: 18px;
+  padding: 22px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.sl-presenter .now {
+  grid-row: span 2;
+}
+.sl-presenter h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #b9c2bf;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sl-presenter .notes {
+  white-space: pre-wrap;
+  font-size: 20px;
+  line-height: 1.45;
+  overflow: auto;
+}
+.sl-presenter .clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 28px;
+}
