@@ -366,6 +366,33 @@ summary {
 dialog [role='alert'] {
   margin-top: 32px;
 }
+[role='alert'].crashed {
+  display: block;
+  max-width: 60ch;
+  margin: 24px 0;
+  padding: 20px 24px;
+  border-radius: 18px;
+}
+.crashed h1 {
+  font-size: 22px;
+  margin: 0 0 8px;
+}
+.crashed p {
+  margin: 0 0 16px;
+}
+.crashed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.crashed pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  max-height: 240px;
+  overflow: auto;
+}
 .app-content {
   padding-block: 8px 32px;
 }

@@ -8,6 +8,7 @@ import {
   useState,
   type ComponentType,
   type CSSProperties,
+  type ReactNode,
 } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QRCodeSVG } from 'qrcode.react';
@@ -31,7 +32,7 @@ import {
   Phone,
 } from 'lucide-react';
 import { apps, type AppId } from '@suite/contracts';
-import { short, useWorkspace, usePad } from '@suite/ui';
+import { Boundary, errorText, short, useWorkspace, usePad } from '@suite/ui';
 import { deviceLabel, type DeviceInfo, type Workspace, type AppProps } from '@suite/workspace';
 import type { BrowserRuntime } from './runtime';
 import { openClient } from '@suite/client-runtime';
@@ -323,6 +324,23 @@ function IncomingCall({
     </section>
   );
 }
+// Drawn in place of an app, or the whole shell, after it throws while rendering.
+function Crashed({ title, error, actions }: { title: string; error: unknown; actions: ReactNode }) {
+  return (
+    <div className="crashed" role="alert">
+      <h1>{title}</h1>
+      <p>
+        Everything you saved before this is still on this device. Changes you had not saved may be
+        lost.
+      </p>
+      <div className="crashed-actions">{actions}</div>
+      <details>
+        <summary>Details</summary>
+        <pre>{errorText(error)}</pre>
+      </details>
+    </div>
+  );
+}
 function Shell({ runtime }: { runtime: Runtime }) {
   const w = runtime.workspace,
     state = useWorkspace(w);
@@ -416,9 +434,27 @@ function Shell({ runtime }: { runtime: Runtime }) {
         {selected && app ? (
           <section className="module" style={{ '--app-color': app[3] } as CSSProperties}>
             {Module ? (
-              <Suspense fallback={<p>Opening…</p>}>
-                <Module workspace={w} appId={selected} onClose={() => setSelected(null)} />
-              </Suspense>
+              <Boundary
+                key={selected}
+                fallback={(error, retry) => (
+                  <Crashed
+                    title={`${app[1]} stopped working`}
+                    error={error}
+                    actions={
+                      <>
+                        <button className="primary" onClick={retry}>
+                          Reopen {app[1]}
+                        </button>
+                        <button onClick={() => setSelected(null)}>All apps</button>
+                      </>
+                    }
+                  />
+                )}
+              >
+                <Suspense fallback={<p>Opening…</p>}>
+                  <Module workspace={w} appId={selected} onClose={() => setSelected(null)} />
+                </Suspense>
+              </Boundary>
             ) : (
               <>
                 <h1>{app[1]}</h1>
@@ -563,7 +599,27 @@ const root = createRoot(document.getElementById('root')!);
 root.render(<main>Opening local workspace…</main>);
 const profile = new URLSearchParams(location.search).get('profile') || 'default';
 openClient(profile)
-  .then((runtime) => root.render(<Shell runtime={runtime} />))
+  .then((runtime) =>
+    root.render(
+      <Boundary
+        fallback={(error) => (
+          <main>
+            <Crashed
+              title="Offline Suite stopped working"
+              error={error}
+              actions={
+                <button className="primary" onClick={() => location.reload()}>
+                  Reload
+                </button>
+              }
+            />
+          </main>
+        )}
+      >
+        <Shell runtime={runtime} />
+      </Boundary>,
+    ),
+  )
   .catch(() =>
     root.render(
       <main>

@@ -106,6 +106,8 @@ export default function Keep({ workspace, onClose }: AppProps) {
 }
 ```
 
+**Crashes.** The web, Mac and phone shells mount each app inside a `Boundary` from `@suite/ui`. An error thrown while the app renders replaces only that app with a "stopped working" panel offering **Reopen** (a fresh mount) and a way back to the home screen. The rest of the shell keeps running, and React unmounts the app, so its cleanup still flushes writes. A second boundary around the whole shell offers **Reload** (web and Mac) or **Try again** (phone). Boundaries do not catch errors in event handlers, timers or promises, so keep reporting those through `workspace.report`. `node tests/boundary.mjs` checks the web shell in Chromium against a running dev server. The phone shell's boundary is type-checked only.
+
 Several browser tabs can share one Vite server. Use a distinct, stable browser profile such as `http://localhost:5173/?profile=keep-mac` for each open tab. Profiles are scoped to the origin, including port. The default profile is `default`. Treat a profile as a local workspace name, never as a password or credential. Do not open a second SDK instance from a module.
 
 **First setup** — On Mac, create the workspace once, or choose **Devices → Create link code**. On the phone use **Link a device** to join that workspace. Two independently created spaces cannot be merged.

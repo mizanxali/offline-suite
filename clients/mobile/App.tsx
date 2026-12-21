@@ -1,5 +1,5 @@
 import { icons } from '@suite/ui/mobile';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, type ReactNode } from 'react';
 import {
   Alert,
   Pressable,
@@ -19,7 +19,7 @@ import { Camera, CameraType } from 'react-native-camera-kit';
 import QRCode from 'react-native-qrcode-svg';
 import { Video, Layers, Search, ChevronLeft, X, Phone } from 'lucide-react-native';
 import { apps, type AppId } from '@suite/contracts';
-import { palette as p, short, usePad, useWorkspace } from '@suite/ui';
+import { Boundary, errorText, palette as p, short, usePad, useWorkspace } from '@suite/ui';
 import { deviceLabel, type Workspace } from '@suite/workspace';
 import { openPhone, type PhoneRuntime } from './runtime';
 import { modules } from './registry';
@@ -255,6 +255,30 @@ function IncomingCall({
     </View>
   );
 }
+// Drawn in place of an app, or the whole home screen, after it throws while rendering.
+function Crashed({ title, error, actions }: { title: string; error: unknown; actions: ReactNode }) {
+  const [details, setDetails] = useState(false);
+  return (
+    <ScrollView contentContainerStyle={s.content}>
+      <View style={s.panel} accessibilityRole="alert">
+        <Text style={s.head}>{title}</Text>
+        <Text style={s.body}>
+          Everything you saved before this is still on this {deviceNoun}. Changes you had not saved
+          may be lost.
+        </Text>
+        {actions}
+        <Pressable accessibilityRole="button" onPress={() => setDetails((v) => !v)}>
+          <Text style={s.body}>{details ? 'Hide details' : 'Show details'}</Text>
+        </Pressable>
+        {details && (
+          <Text selectable style={s.trace}>
+            {errorText(error)}
+          </Text>
+        )}
+      </View>
+    </ScrollView>
+  );
+}
 function Home({ runtime }: { runtime: PhoneRuntime }) {
   const w = runtime.workspace,
     state = useWorkspace(w);
@@ -345,7 +369,23 @@ function Home({ runtime }: { runtime: PhoneRuntime }) {
         </Pressable>
       )}
       {Module && selected ? (
-        <Module workspace={w} appId={selected[0]} onClose={back} />
+        <Boundary
+          key={selected[0]}
+          fallback={(error, retry) => (
+            <Crashed
+              title={`${selected[1]} stopped working`}
+              error={error}
+              actions={
+                <>
+                  <Button text={`Reopen ${selected[1]}`} press={retry} />
+                  <Button text="Home" press={back} />
+                </>
+              }
+            />
+          )}
+        >
+          <Module workspace={w} appId={selected[0]} onClose={back} />
+        </Boundary>
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <ScrollView
@@ -468,7 +508,19 @@ export default function App() {
   return (
     <SafeAreaProvider>
       {runtime ? (
-        <Home runtime={runtime} />
+        <Boundary
+          fallback={(error, retry) => (
+            <SafeAreaView style={s.page}>
+              <Crashed
+                title="Offline Suite stopped working"
+                error={error}
+                actions={<Button text="Try again" press={retry} />}
+              />
+            </SafeAreaView>
+          )}
+        >
+          <Home runtime={runtime} />
+        </Boundary>
       ) : (
         <SafeAreaView style={s.content}>
           <Text>{failed ? 'Workspace unavailable. ' + failed : 'Opening local workspace…'}</Text>
@@ -553,6 +605,11 @@ const s = StyleSheet.create({
     backgroundColor: p.paper,
   },
   error: { padding: 16, backgroundColor: '#ffebe6' },
+  trace: {
+    color: p.muted,
+    fontSize: 12,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
   incoming: {
     marginHorizontal: 12,
     marginBottom: 8,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { PAD, readPad, savePad, type Workspace } from '@suite/workspace';
+export { Boundary, errorText, type BoundaryProps } from './boundary';
 export const palette = {
   ink: '#161e2e',
   muted: '#525967',
