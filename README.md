@@ -229,7 +229,7 @@ These links assume the suite and the SDK are sibling directories.
 
 - [Release status and device-linking limits](../offline-protocol-sdk/CHANGELOG.md#unreleased)
 - [Data model, durability and replication](../offline-protocol-sdk/docs/data.md) and [attachment API](../offline-protocol-sdk/docs/api-reference.md#attachments)
-- [Personal space design](../offline-protocol-sdk/docs/adr/0041-a-personal-space-links-one-users-devices.md) and [device-linking wire protocol](../offline-protocol-sdk/docs/spec/device-linking.md)
+- [Personal space design](../offline-protocol-sdk/docs/adr/0042-a-personal-space-links-one-users-devices.md) and [device-linking wire protocol](../offline-protocol-sdk/docs/spec/device-linking.md)
 - [Web client setup](../offline-protocol-sdk/bindings/web/README.md), [browser bridge behavior](../offline-protocol-sdk/docs/bridges/web.md) and [React Native integration](../offline-protocol-sdk/docs/react-native-integration.md)
 - [Browser-to-phone connection example](../offline-protocol-sdk/examples/web-direct/README.md) and [durable device-link test](../offline-protocol-sdk/bindings/web/test/device-link.html)
 - [Offline merge example](../offline-protocol-sdk/crates/offline-protocol-data/examples/offline_merge.rs) and [low-latency link design](../offline-protocol-sdk/docs/adr/0040-a-real-time-link-keeps-nothing.md)
