@@ -2,6 +2,7 @@
   "name": "offline-suite",
   "private": true,
   "version": "0.1.0",
+  "buildNumber": 1,
   "workspaces": [
     "clients/mobile",
     "clients/web",
@@ -21,6 +22,7 @@
     "android:build": "npm run android:build -w clients/mobile",
     "android:install": "npm run android:install -w clients/mobile",
     "check": "npm run typecheck && npm test && npm run test:web",
+    "release:version": "tsx scripts/version.ts",
     "mobile:registry": "node scripts/mobile-registry.mjs",
     "ios:registry": "node scripts/mobile-registry.mjs",
     "ios:check": "bash clients/mobile/tests/hermes-check.sh",

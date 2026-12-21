@@ -48,6 +48,7 @@ All three clients use the SDK sources from the sibling checkout, including unrel
 | `npm run typecheck` | Check both clients, shared packages and module entry points |
 | `npm test` | Run the fast shared tests |
 | `npm run check` | Type check, run unit tests, build the browser client and test real SDK profiles in Chromium |
+| `npm run release:version` | Check that the Mac, Android and iPhone builds carry the version and build number in the root `package.json` (`version`, `buildNumber`). Add a version (`-- 0.2.0`) to set it everywhere and raise the build, `-- --build` to raise only the build, or `-- --sync` to copy `package.json`'s values everywhere. The build is one integer for all clients and only goes up. `tests/version.test.ts` fails when a client drifts |
 
 **Phone native modules.** Besides the SDK, the phone client (iPhone and Android) links `react-native-camera-kit`, `react-native-fs`, `react-native-permissions`, `react-native-svg`, `@notifee/react-native` 9.1.8 (local notifications) and `@react-native-community/datetimepicker` 9.3.1 (Tasks' and Calendar's compact date and time pickers). Both build with React Native 0.82.1 and the New Architecture: the picker is a Fabric component and Notifee runs through the legacy-module interop layer.
 
