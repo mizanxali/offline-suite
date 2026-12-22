@@ -41,7 +41,7 @@ All three clients use the SDK sources from the sibling checkout, including unrel
 | `npm run ios` | Regenerate the phone registry and launch via React Native CLI |
 | `npm run mobile:registry` (or `ios:registry`) | Refresh the static Metro imports before an Xcode or Gradle build |
 | `npm run ios:bundle` | Regenerate the registry and produce a standalone JS bundle in `clients/mobile/build` |
-| `npm run android:build` | Regenerate the registry and build the Android release APK (`clients/mobile/android/app/build/outputs/apk/release/app-release.apk`) with the bundled JS, signed with the local debug key |
+| `npm run android:build` | Regenerate the registry and build the Android release APK (`clients/mobile/android/app/build/outputs/apk/release/app-release.apk`) with the bundled JS, signed with the local debug key (see [Publishing a release](#publishing-a-release) for the release key) |
 | `npm run android:install` | The same build, installed on the adb phone |
 | `npm run android` | Debug build against Metro through the React Native CLI |
 | `npm run ios:check` | In the iPhone 17 simulator (`SIMULATOR=…` to override), run a separate test app that checks Hermes `Intl` zone conversion against Tasks' and Calendar's code, the Notifee module and the date picker. It prints JSON and removes the test app. It needs a Debug simulator build in `clients/mobile/build/DerivedData` and builds one if missing |
@@ -83,6 +83,28 @@ Run `npx playwright install chromium` once if the browser binary is missing. Run
 - **Permissions (AndroidManifest.xml).** Camera (link codes, Photos, Meet), microphone and audio settings (Meet), fine and coarse location (Maps), and notifications (reminders). Location and the call permissions are requested before the action that needs them: a permission dialog pauses the activity, which Maps and Meet would otherwise read as leaving the app.
 - **Platform differences in the shared screens.** `@suite/ui/native` gives the screens `promptText` and `actionSheet` (native on iOS, drawn by `DialogHost` on Android), `shareFile` (iOS share sheet, or Android's chooser through the app's `SuiteShare` module and the document viewer's FileProvider), `pickedPaths` (copies picked `content://` files into the cache on Android), `requestCamera`, `appSupportDir` and `deviceNoun` ("iPhone" or "phone"). Tasks' and Calendar's `WallPicker` opens Android's date and time dialogs from a button. Notifications post to a "Reminders" channel through AlarmManager while idle (inexact, so no exact-alarm permission). Drive's and Slides' Files-app import folders are iPhone only.
 - **Keyboard.** Edge-to-edge apps no longer resize for the keyboard, so `KeyboardAvoidingView` uses `padding` on both platforms. Android's Back hides the keyboard but leaves the field focused, so the shell blurs the focused field when the keyboard hides; screens that save on blur rely on that.
+
+## Publishing a release
+
+GitHub Releases carry a notarized Mac disk image and a release-signed Android APK. One Mac holds the signing material, all outside the repository:
+
+| What | Where |
+| --- | --- |
+| Developer ID Application certificate for Offline Protocol, Inc. (4NZGXQRKBG), issued by the Apple team's Account Holder | Login keychain. Expires 17 January 2028 |
+| Notarization credentials (App Store Connect team API key, Developer access) | Keychain profile `offline-suite`, made with `xcrun notarytool store-credentials offline-suite --key AuthKey_….p8 --key-id … --issuer …` |
+| Android release keystore (PKCS12, alias `offline-suite`, valid until 2054) | `~/.config/offline-suite-signing/android-release.keystore`. Its password is the login keychain item `offline-suite-android-keystore` |
+
+Back all three up in a password manager. A lost keystore means existing Android installs cannot take updates: people would have to uninstall, losing their data. A lost Developer ID key needs a new certificate from the Account Holder.
+
+1. `npm run release:version -- 0.2.0` sets the version in every client and raises the shared build number. Commit it and push the branch.
+2. `npm run release` checks the signing material, then builds into `dist/release/<version>/`:
+   - **Mac.** `build.sh` with `SIGN_IDENTITY` set signs every Mach-O file in the frozen helper, then the helper (`Engine.entitlements`), then the app (`Host.entitlements`: camera, microphone and location, which the hardened runtime blocks otherwise), all with the hardened runtime and a timestamp. The script runs the smoke test, notarizes and staples the app (so it opens offline), wraps it in a signed disk image with an Applications link, then notarizes and staples the image and checks both with Gatekeeper.
+   - **Android.** `android:build` with the keystore passed as `ORG_GRADLE_PROJECT_suiteReleaseStoreFile` and `…StorePassword`. The script checks the APK's certificate against the keystore.
+   - `SHA256SUMS.txt` for both files. A build from uncommitted changes is marked as test-only.
+3. Try the files on devices, then `npm run release:upload`. It refuses test-only files or files from another commit, tags `v<version>`, pushes the tag and creates a **draft** release with the files and generated notes.
+4. Check the draft on GitHub and publish it there or with `gh release edit v<version> --draft=false`. The repository is public, so publishing makes the files public.
+
+Without `SIGN_IDENTITY`, `npm run mac:build` keeps the ad hoc signature, and without the keystore properties `npm run android:build` uses the debug key. A debug-signed APK cannot install over a release-signed one (uninstall first, which deletes the app's data).
 
 ## Add an app without editing the shell
 
